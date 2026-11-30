@@ -38,7 +38,7 @@ Toque no microfone ao lado da caixa e fale normalmente. O app transforma a fala 
 
 ### Entradas e investimentos
 
-O app também registra o que **entra** e o que você **investe**. O tipo é detectado pelo texto (ou escolha em 💸 Gasto · 💰 Entrada · 📈 Investir, logo abaixo da caixa):
+O app também registra o que **entra** e o que você **investe**. O tipo é detectado pelo texto (ou escolha em **Gasto · Entrada · Investir**, logo abaixo da caixa):
 
 | Você digita | O app entende |
 |---|---|
@@ -61,8 +61,8 @@ Antes de salvar aparece uma prévia; se a categoria estiver errada, toque nela e
 
 Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora e R$ 100 em cada um dos 2 meses seguintes. Para uma compra antiga, informe a data da 1ª parcela: `conta 3x de 70 21/10`.
 
-- **Início → Gastos por mês:** os meses anteriores e os próximos num gráfico só; os que ainda não chegaram aparecem tracejados com o que você já tem para pagar (parcelas + fixos). Toque numa barra para abrir o mês.
-- **Início → Por categoria:** gráfico de pizza com as 5 maiores categorias do mês.
+- **Análise → Gastos por mês:** os meses anteriores e os próximos num gráfico só; os que ainda não chegaram aparecem tracejados com o que você já tem para pagar (parcelas + fixos). Toque num ponto para abrir o mês.
+- **Início → Por categoria:** rosca com as 5 maiores categorias do mês, cada uma na sua cor.
 - **Análise → A pagar nos próximos meses:** detalhe mês a mês, quanto falta pagar e quando termina a última parcela.
 - A seta **›** do topo vai até os meses futuros: lá aparece **“A pagar em dezembro”** com as parcelas e os fixos previstos.
 
@@ -76,11 +76,14 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 
 ## O que tem
 
-- **Início:** total do mês, comparação com o mesmo período do mês passado, previsão de quanto o mês vai fechar, quanto ainda pode gastar por dia, gastos por categoria e os últimos lançamentos.
-- **Gastos:** lista por dia, busca (em todos os meses) e filtro por categoria. Toque num gasto para editar ou excluir (com “desfazer”).
-- **Análise:** alertas automáticos (“Delivery está 40% acima do mês passado”, orçamento estourado, hábitos que se repetem), gasto por dia, últimos 6 meses, forma de pagamento e maiores gastos.
+- **Início (5 blocos):** mês numa pílula no topo; o **gasto do mês** em destaque, com a variação contra o mesmo período do mês passado, um mini-gráfico do acumulado, o **anel do orçamento** e quanto ainda pode gastar por dia; a **caixa de lançamento** (digitar ou falar); **Entrou · Gastou · Sobrou**; e categorias + últimos lançamentos. O **olho** esconde os valores (fica lembrado no aparelho).
+- **Extrato:** lista por dia com o total do dia fixo no topo, busca, filtros de tipo, categoria, **forma de pagamento** e **período** (mês, 3 meses, 12 meses, tudo). Toque para editar; **arraste para a esquerda para apagar** (com “desfazer”) ou para a direita para editar.
+- **Análise:** alertas automáticos em cartões (“Delivery está 40% acima do mês passado”, orçamento estourado, hábitos que se repetem), balanço do mês, entradas × saídas, categorias com orçamento, gasto ao longo do mês e por dia, últimos 6 meses, forma de pagamento e maiores gastos.
+- **Investir:** total com rendimento e **quanto rendeu este mês**, a etiqueta **“taxas de hoje 14:02”** (ou **“offline · taxas de ontem”**), meta do mês, caixinhas com anel de objetivo e Tesouro Direto.
+- **Primeira vez:** três cartões de boas-vindas e o botão **Ver com dados de exemplo**, que mostra o app cheio com dados fictícios **sem gravar nada** (também em Ajustes → Sobre).
 - **Ajustes:**
-  - categorias com emoji, **orçamento mensal** e palavras-chave próprias;
+  - aparência: automático, claro ou escuro;
+  - categorias com emoji, **cor**, **orçamento mensal** e palavras-chave próprias;
   - **gastos fixos** (aluguel, academia, streaming…) lançados automaticamente todo mês;
   - **importar do Notion** (CSV) e **exportar para o Notion**;
   - backup/restauração em JSON.
@@ -122,15 +125,37 @@ Tudo fica salvo **só no aparelho** (localStorage), sem servidor e sem conta. Po
 - use **Ajustes → Salvar backup** de vez em quando (e para levar os dados a outro aparelho);
 - no iPhone, use pela tela de início (o Safari pode limpar dados de sites que você não abre há semanas — apps instalados não).
 
+## Taxas (CDI, Selic, IPCA e Tesouro)
+
+O robô `scripts/tesouro.py` busca as taxas a cada 2h em dias úteis e grava `rates.json`. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
+
+## Visual
+
+Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis no começo do `styles.css` (camadas: tokens → base → componentes → telas → movimento). Uma cor de destaque (índigo → azul), verde só para entradas, vermelho só para orçamento estourado e dourado para investimentos e metas. Ícones SVG ficam num sprite dentro do `index.html` (`ic('nome')` no código); emoji só nas categorias. Animações desligam com “reduzir movimento” do sistema.
+
+## Testes
+
+```
+node tests/parser.test.js     leitor de texto e voz (exemplos deste README)
+node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas e offline (Playwright)
+node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
+                              confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
+```
+
 ## Arquivos
 
 ```
-index.html            estrutura das telas
-styles.css            visual (tema claro/escuro automático)
+index.html            estrutura das telas e sprite de ícones
+styles.css            visual (tokens, componentes, telas, gráficos e movimento)
 app.js                lógica: leitura do texto, categorização, gráficos, importação
-sw.js                 funcionamento offline
+exemplo.js            dados fictícios do “Ver com dados de exemplo”
+sw.js                 funcionamento offline (rede primeiro, cache de reserva)
 manifest.webmanifest  instalação como app
-icons/                ícones
+icons/  fonts/        ícones do app e fonte Manrope
+tests/                testes (Node + Playwright)
+docs/redesign/        comparações de antes e depois
 ```
+
+**Ao publicar mudanças no site**, mantenha as 3 versões iguais: `<meta name="versao-app">` no `index.html`, `VERSAO_APP` no `app.js` e `CACHE` no `sw.js` (arquivo novo entra no `ASSETS` do `sw.js`).
 
 Para adicionar palavras-chave padrão, edite `DEFAULT_CATEGORIES` no começo do `app.js` (ou faça pelo próprio app em Ajustes).

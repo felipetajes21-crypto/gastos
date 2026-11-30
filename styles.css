@@ -499,7 +499,7 @@
   .fat-l { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 650; }
   .fat-l small { display: block; color: var(--muted); font-size: var(--t-mini); font-weight: 500; }
   .fat-l b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
-  .fat-l.fechada b { color: var(--over); }
+  .fat-l.fechada b { color: var(--ink); }
   .fat-l.ok span { display: inline-flex; gap: 6px; align-items: center; color: var(--in-ink); }
   .fat-botoes { margin-top: 12px; }
   .fat-botoes .btn { flex: 1; }
