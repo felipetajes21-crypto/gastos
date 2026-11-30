@@ -240,7 +240,15 @@ function numberWords(tokens) {
   // (ou o último número, que costuma ser o preço).
   const hasDigits = tokens.some((t, k) => /\d/.test(t) && !seqs.some(s => k >= s.i && k < s.j));
   let use = seqs.filter(s => s.money);
-  if (!use.length && !hasDigits) use = [seqs[seqs.length - 1]];
+  if (!hasDigits) {
+    // só palavras: "vinte no uber, trinta e cinco no ifood" → cada número antes de "no/na/em…" é um valor;
+    // "trezentos em três vezes" / "três parcelas de setenta" → além das parcelas, o valor também
+    const parcela = s => ['vezes', 'vez', 'parcelas', 'x'].includes(n[s.j] || '');
+    const liga = s => ['no', 'na', 'em', 'do', 'da', 'pro', 'pra', 'com', 'pelo', 'pela', 'via'].includes(n[s.j] || '');
+    for (const s of seqs) if (!use.includes(s) && liga(s)) use.push(s);
+    if (!use.some(s => !parcela(s))) { const ult = [...seqs].reverse().find(s => !parcela(s)); if (ult) use.push(ult); }
+    use.sort((a, b) => a.i - b.i);
+  }
   const out = [];
   for (let k = 0; k < tokens.length; k++) {
     const s = use.find(s => s.i === k);
