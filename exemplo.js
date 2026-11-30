@@ -23,13 +23,13 @@
     for (let m = 4; m >= 0; m--) {
       const fim = m === 0 ? hoje.getDate() : new Date(hoje.getFullYear(), hoje.getMonth() - m + 1, 0).getDate();
       add('Salário', 4600, dia(m, 5), 'salario', 'pix', { fixo: true });
-      if (m % 2 === 0) add('Freela de design', 450 + Math.round(rnd() * 300), dia(m, 18), 'extra', 'pix');
+      if (m % 2 === 0) add('Freela de design #trabalho', 450 + Math.round(rnd() * 300), dia(m, 18), 'extra', 'pix');
       add('Aluguel', 1250, dia(m, 10), 'moradia', 'boleto', { fixo: true });
       add('Conta de luz', 120 + Math.round(rnd() * 60), dia(m, 12), 'contas', 'boleto');
-      add('Internet', 99.9, dia(m, 15), 'contas', 'credito', { fixo: true });
+      add('Internet', 99.9, dia(m, 15), 'contas', 'credito');
       add('Netflix', 44.9, dia(m, 8), 'assinaturas', 'credito', { fixo: true });
       add('Spotify', 21.9, dia(m, 8), 'assinaturas', 'credito', { fixo: true });
-      add('Academia', 109.9, dia(m, 3), 'saude', 'credito', { fixo: true });
+      add('Academia', 109.9, dia(m, 3), 'saude', 'credito');
       add('Caixinha', 400, dia(m, 6), 'caixinha', 'pix');
       if (m !== 2) add('Tesouro Selic 2029', 200, dia(m, 7), 'tesouro', 'pix', { titulo: 'Tesouro Selic 2029' });
       add('Viagem', 250, dia(m, 20), 'cx-viagem', 'pix');

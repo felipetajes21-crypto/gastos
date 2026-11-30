@@ -55,6 +55,7 @@ const casos = [
   ['dois cafés 10 reais', [{ valor: 10 }]],
   ['almoço com dois amigos trinta reais', [{ valor: 30 }]],
   ['netflix 55,90 todo mês', [{ valor: 55.9, cat: 'assinaturas' }]],
+  ['almoço 40 #viagem', [{ valor: 40, cat: 'comida' }]],   // #tag não muda a categoria
   ['resgatei 50 da poupança', [{ valor: 50, tipo: 'invest', cat: 'reserva', resgate: true }]],
 ];
 

@@ -80,6 +80,13 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 - **Extrato:** lista por dia com o total do dia fixo no topo, busca, filtros de tipo, categoria, **forma de pagamento** e **período** (mês, 3 meses, 12 meses, tudo). Toque para editar; **arraste para a esquerda para apagar** (com “desfazer”) ou para a direita para editar.
 - **Análise:** alertas automáticos em cartões (“Delivery está 40% acima do mês passado”, orçamento estourado, hábitos que se repetem), balanço do mês, entradas × saídas, categorias com orçamento, gasto ao longo do mês e por dia, últimos 6 meses, forma de pagamento e maiores gastos.
 - **Investir:** total com rendimento e **quanto rendeu este mês**, a etiqueta **“taxas de hoje 14:02”** (ou **“offline · taxas de ontem”**), meta do mês, caixinhas com anel de objetivo e Tesouro Direto.
+- **Próximos 30 dias (Análise):** contas fixas, parcelas e a fatura do cartão que vão cair, com o total que sai e entra. O app também percebe o que **se repete todo mês** (ex.: Internet, Academia) e sugere **Virar fixo**.
+- **Retrospectiva do mês (Análise):** um cartão-imagem com o total, as 3 maiores categorias e quanto sobrou, para salvar ou compartilhar.
+- **Orçamento do mês:** um total geral (Ajustes → Categorias e orçamentos) além do de cada categoria. O app avisa ao chegar em **80%** e ao **passar** do orçamento.
+- **Busca avançada (Extrato → Filtros):** datas, valor mínimo e máximo e **#tags** (escreva `almoço 40 #viagem`; a tag não muda a categoria). **Exportar** baixa só o resultado filtrado.
+- **Segurança (Ajustes):** bloqueio com **PIN** de 4 ou 6 números (guardado só como hash, nunca o número), pedido ao abrir e ao voltar depois de 1 minuto; opção de abrir com os valores ocultos. Esqueceu o PIN? A única saída é apagar os dados do aparelho e restaurar um backup.
+- **Backup:** o app pede ao navegador para não apagar os dados sozinho e avisa no Início depois de **14 dias sem backup**.
+- **Acessibilidade:** contraste AA, nomes em todos os botões de ícone, cada gráfico tem **ver em tabela**, e o layout aguenta a fonte grande do sistema (testado em 125% e 150%).
 - **Primeira vez:** três cartões de boas-vindas e o botão **Ver com dados de exemplo**, que mostra o app cheio com dados fictícios **sem gravar nada** (também em Ajustes → Sobre).
 - **Ajustes:**
   - aparência: automático, claro ou escuro;
@@ -138,6 +145,7 @@ Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis n
 ```
 node tests/parser.test.js     leitor de texto e voz (exemplos deste README)
 node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas e offline (Playwright)
+node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
 ```

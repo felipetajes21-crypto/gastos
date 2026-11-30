@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gastos</title>
-  <meta name="versao-app" content="39">
+  <meta name="versao-app" content="40">
   <meta name="description" content="Controle de gastos rápido: digite o gasto e ele já cai na categoria certa.">
   <meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#06070A" media="(prefers-color-scheme: dark)">
@@ -98,6 +98,8 @@
       <div class="rapido-head"><b>Novo lançamento</b><button type="button" class="link" id="rapidoAbrir">abrir o app <svg class="ic ic-sm" aria-hidden="true"><use href="#i-dir"/></svg></button></div>
       <div class="rapido-ok" id="rapidoOk" hidden></div>
 
+      <div class="aviso-backup" id="avisoBackup" hidden role="status"></div>
+
       <div class="card hero" id="heroCard">
         <div class="hero-top">
           <span class="hero-label" id="heroLabel">Gasto no mês</span>
@@ -152,10 +154,11 @@
         </div>
         <label class="chip-select"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-etiqueta"/></svg><select id="catFilter" aria-label="Categoria ou forma de pagamento"></select></label>
         <label class="chip-select"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-calendario"/></svg><select id="periodoFilter" aria-label="Período">
-          <option value="mes">Mês escolhido</option><option value="3m">Últimos 3 meses</option><option value="12m">Últimos 12 meses</option><option value="tudo">Tudo</option>
+          <option value="mes">Mês escolhido</option><option value="3m">Últimos 3 meses</option><option value="12m">Últimos 12 meses</option><option value="tudo">Tudo</option><option value="custom">Escolher datas…</option>
         </select></label>
+        <button type="button" class="chip-select" id="maisFiltros" aria-label="Mais filtros: valor, datas e tags"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-filtro"/></svg><span id="maisFiltrosT">Filtros</span></button>
       </div>
-      <div class="list-total" id="listTotal"></div>
+      <div class="list-total"><span id="listTotal"></span><button type="button" class="link" id="exportFiltro" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-baixar"/></svg>exportar</button></div>
       <div id="fullList"></div>
     </section>
 
@@ -165,7 +168,9 @@
         <h2 class="sec-t"><svg class="ic" aria-hidden="true"><use href="#i-ideia"/></svg>O que chama atenção</h2>
         <ul class="insights" id="insights"></ul>
       </div>
+      <button type="button" class="card retro-btn" id="retroBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-brilho"/></svg></span><span class="linha-t"><span id="retroT">Retrospectiva do mês</span><small>Um cartão com o resumo para salvar ou compartilhar</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
       <div class="card" id="balance"></div>
+      <div class="card" id="proximosCard"></div>
       <div class="card" id="futuroCard2" hidden></div>
       <div class="card" id="flowCard" hidden>
         <h2><svg class="ic" aria-hidden="true"><use href="#i-fluxo"/></svg>Entradas × saídas</h2>
@@ -253,6 +258,7 @@
 
       <div class="grupo-head"><h2 class="grupo-t">Categorias e orçamentos</h2><button class="link" id="addCat"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>nova</button></div>
       <div class="card grupo">
+        <button type="button" class="linha orc-linha" id="orcGeralBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-alvo"/></svg></span><span class="linha-t">Orçamento do mês<small id="orcGeralInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <p class="muted small nota">Toque numa categoria para mudar nome, emoji, cor, orçamento mensal e palavras-chave.</p>
         <ul class="cat-list" id="catList"></ul>
       </div>
@@ -260,7 +266,16 @@
       <div class="grupo-head"><h2 class="grupo-t">Lançamentos fixos</h2><button class="link" id="addRec"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>novo</button></div>
       <div class="card grupo">
         <p class="muted small nota">Aluguel, academia, salário, mesada, aporte mensal… lançados sozinhos todo mês no dia escolhido.</p>
+        <div id="sugestoesFixos"></div>
         <ul class="cat-list" id="recList"></ul>
+      </div>
+
+      <h2 class="grupo-t">Segurança</h2>
+      <div class="card grupo linhas">
+        <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg></span><span class="linha-t">Bloquear com PIN<small id="pinInfo">Pede um PIN de 4 a 6 números ao abrir o app.</small></span><input type="checkbox" class="switch" id="pinSwitch"></label>
+        <button type="button" class="linha" id="pinTrocar" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-editar"/></svg></span><span class="linha-t">Trocar o PIN</span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+        <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-olho-off"/></svg></span><span class="linha-t">Abrir com os valores ocultos<small>Toque no olho do Início para mostrar.</small></span><input type="checkbox" class="switch" id="ocultarAoAbrir"></label>
+        <div class="linha estatica"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Armazenamento<small id="persistInfo">Verificando…</small></span></div>
       </div>
 
       <h2 class="grupo-t">Cartão de crédito</h2>
@@ -320,6 +335,16 @@
     <div class="sheet-alca" id="sheetAlca" aria-hidden="true"><span></span></div>
     <form method="dialog" id="sheetForm"></form>
   </dialog>
+
+  <!-- Bloqueio com PIN -->
+  <div class="bloqueio" id="bloqueio" hidden role="dialog" aria-modal="true" aria-labelledby="blqT">
+    <div class="blq-arte"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg></div>
+    <h2 id="blqT">Digite seu PIN</h2>
+    <p class="blq-sub" id="blqSub" aria-live="polite"></p>
+    <div class="pin-pontos" id="blqPontos" aria-hidden="true"></div>
+    <div class="teclado-pin" id="blqTeclado"></div>
+    <button type="button" class="link" id="blqEsqueci">Esqueci o PIN</button>
+  </div>
 
   <!-- Boas-vindas (primeira vez) -->
   <div class="onboarding" id="onboarding" hidden role="dialog" aria-modal="true" aria-labelledby="obTitulo">
