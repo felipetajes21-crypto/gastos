@@ -24,8 +24,10 @@ module.exports = function carregar(dadosSalvos, raiz = path.join(__dirname, '..'
     navigator: { userAgent: 'node' },
   };
   vm.createContext(ctx);
-  const codigo = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
-  vm.runInContext(codigo, ctx, { filename: 'app.js' });
+  // os scripts na ordem do index.html (versões antigas tinham tudo em app.js)
+  const html = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+  for (const s of scripts.length ? scripts : ['app.js']) vm.runInContext(fs.readFileSync(path.join(raiz, s), 'utf8'), ctx, { filename: s });
   // expõe também as constantes (const/let não viram propriedades do contexto)
   vm.runInContext(`this.__estado = () => state;
     for (const n of ['freshState', 'catById', 'tipoCat', 'tipoOf', 'catsOf', 'METHODS', 'TIPOS', 'money', 'isoDate', 'parseISO', 'sum', 'sumSigned', 'investPositions', 'balanceOf', 'monthKey', 'grow', 'fatorEntre', 'lotesRenda'])

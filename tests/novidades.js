@@ -24,7 +24,9 @@ function servidor(opts = {}) {
       const f = path.join(RAIZ, p);
       if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { resp.writeHead(404); return resp.end(); }
       resp.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' });
-      resp.end(fs.readFileSync(f));
+      let corpo = fs.readFileSync(f);
+      if (opts.trocar) corpo = opts.trocar(p, corpo.toString());
+      resp.end(corpo);
     }).listen(0, () => res(srv));
   });
 }
@@ -178,6 +180,22 @@ function servidor(opts = {}) {
     await pg.click('[data-view=invest]');
     conferir('offline: etiqueta mostra "offline"', /offline/.test(await pg.textContent('#taxasTag')), await pg.textContent('#taxasTag'));
     await pg.screenshot({ path: path.join(__dirname, 'saida-offline.png') });
+    await ctx.close(); srv.close();
+  }
+
+  // ── 5. Arquivos de versões diferentes (um js/ antigo junto com os novos): recarrega e não quebra
+  {
+    let pedidosTelas = 0;
+    const srv = await servidor({ trocar: (p, t) => { if (p === 'js/telas.js') { pedidosTelas++; return t.replace(/VERSOES_JS\.telas = '\d+'/, "VERSOES_JS.telas = '1'"); } return t; } });
+    const url = `http://localhost:${srv.address().port}/index.html`;
+    const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await ctx.addInitScript(e => { if (!localStorage.getItem('gastos.v1')) localStorage.setItem('gastos.v1', e); }, JSON.stringify(estadoExemplo(new Date())));
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => erros.push('5: ' + e.message));
+    await pg.goto(url);
+    await pg.waitForTimeout(2500);
+    conferir('versão misturada: tenta recarregar (no máximo 2 vezes)', pedidosTelas >= 3 && pedidosTelas <= 6, `${pedidosTelas} pedidos`);
+    conferir('versão misturada: depois das tentativas, abre mesmo assim', /R\$/.test(await pg.textContent('#heroTotal')));
     await ctx.close(); srv.close();
   }
 

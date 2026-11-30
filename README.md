@@ -146,6 +146,7 @@ Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis n
 node tests/parser.test.js     leitor de texto e voz (exemplos deste README)
 node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas e offline (Playwright)
 node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
+node tests/versoes.test.js    a versão é a mesma em todos os arquivos
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
 ```
@@ -155,7 +156,17 @@ node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem i
 ```
 index.html            estrutura das telas e sprite de ícones
 styles.css            visual (tokens, componentes, telas, gráficos e movimento)
-app.js                lógica: leitura do texto, categorização, gráficos, importação
+js/                   lógica, em scripts comuns carregados nesta ordem:
+  dados.js            categorias, estado, tema, ponte com o Android, utilidades, ícones e dinheiro
+  leitor.js           leitor de texto e voz (valor, data, parcelas, pagamento) e categorização
+  entrada.js          caixa de lançamento, prévia e microfone
+  telas.js            Início, Extrato, rosca e listas
+  analise.js          Análise e gráficos
+  investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
+  ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
+  extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
+  inicio.js           boas-vindas, modo exemplo e inicialização
+app.js                só recarrega uma tela antiga que ainda peça o arquivo único
 exemplo.js            dados fictícios do “Ver com dados de exemplo”
 sw.js                 funcionamento offline (rede primeiro, cache de reserva)
 manifest.webmanifest  instalação como app
@@ -164,6 +175,6 @@ tests/                testes (Node + Playwright)
 docs/redesign/        comparações de antes e depois
 ```
 
-**Ao publicar mudanças no site**, mantenha as 3 versões iguais: `<meta name="versao-app">` no `index.html`, `VERSAO_APP` no `app.js` e `CACHE` no `sw.js` (arquivo novo entra no `ASSETS` do `sw.js`).
+**Ao publicar mudanças no site**, troque a versão com `python3 scripts/versao.py <número>`: ela fica igual no `<meta name="versao-app">` do `index.html`, no `CACHE` do `sw.js`, no `VERSAO_APP` do `js/dados.js` e no começo de cada `js/*.js`. Se o celular juntar arquivos de versões diferentes, o app se recarrega sozinho. `node tests/versoes.test.js` confere tudo. Arquivo novo entra no `ASSETS` do `sw.js`.
 
-Para adicionar palavras-chave padrão, edite `DEFAULT_CATEGORIES` no começo do `app.js` (ou faça pelo próprio app em Ajustes).
+Para adicionar palavras-chave padrão, edite `DEFAULT_CATEGORIES` no começo do `js/dados.js` (ou faça pelo próprio app em Ajustes).
