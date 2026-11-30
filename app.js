@@ -1548,6 +1548,17 @@ function insights(s, cats) {
   return out;
 }
 
+// Degradê das barras: a cor da série em cima, um pouco mais transparente embaixo
+const corSerie = cls => ({ in: 'var(--s-in)', out: 'var(--s-out)', inv: 'var(--s-inv)' })[cls] || `var(--${cls || 's1'})`;
+function gradBarras(classes) {
+  const ids = {};
+  const defs = [...new Set(classes)].map(cls => {
+    const id = 'gb' + (++gradN);
+    ids[cls] = id;
+    return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${corSerie(cls)}"/><stop offset="1" style="stop-color:${corSerie(cls)};stop-opacity:.45"/></linearGradient>`;
+  }).join('');
+  return { defs: `<defs>${defs}</defs>`, fill: cls => `style="fill:url(#${ids[cls]})"` };
+}
 // Gráfico de colunas em SVG (um tom, dados ancorados na linha de base, com tooltip).
 function columnChart(values, labels, tips, opt = {}) {
   const W = Math.max(260, opt.width || 600), H = 170, padL = 4, padR = 4, padT = opt.valueLabels ? 22 : 10, padB = 22;
@@ -1556,7 +1567,8 @@ function columnChart(values, labels, tips, opt = {}) {
   const step = (W - padL - padR) / n;
   const bw = Math.max(2, Math.min(step - 2, opt.valueLabels ? 40 : 12));
   const y = v => padT + (H - padT - padB) * (1 - v / max);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de colunas">`;
+  const gb = gradBarras([opt.cls || 's1']);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(opt.titulo || 'Gráfico de colunas')}">${gb.defs}`;
   // grade recessiva
   for (const f of [0.5, 1]) svg += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(max * f)}" y2="${y(max * f)}"/>`;
   values.forEach((v, i) => {
@@ -1567,7 +1579,7 @@ function columnChart(values, labels, tips, opt = {}) {
     if (v > 0) {
       const r = Math.min(4, bw / 2, h);
       const x0 = cx - bw / 2, yb = H - padB, yt = y(v);
-      svg += `<path class="bar ${opt.cls ? 'cor ' + opt.cls : ''} ${fut ? 'fut' : dim ? 'dim' : ''}" d="M${x0},${yb} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x0 + bw - r} Q${x0 + bw},${yt} ${x0 + bw},${yt + r} V${yb} Z"/>`;
+      svg += `<path class="bar ${opt.cls ? 'cor ' + opt.cls : ''} ${fut ? 'fut' : dim ? 'dim' : ''}" ${fut ? '' : gb.fill(opt.cls || 's1')} d="M${x0},${yb} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x0 + bw - r} Q${x0 + bw},${yt} ${x0 + bw},${yt + r} V${yb} Z"/>`;
     }
     svg += `<rect class="hit" x="${padL + step * i}" y="${padT}" width="${step}" height="${H - padT}" data-tip="${escapeHtml(tips[i][0])}" data-val="${tips[i][1]}"${opt.keys ? ` data-key="${opt.keys[i]}"` : ''} tabindex="-1"/>`;
     if (!opt.labelEvery || i === 0 || (i + 1) % opt.labelEvery === 0) svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${escapeHtml(labels[i])}</text>`;
@@ -1616,7 +1628,8 @@ function lineChart(values, labels, tips, opt = {}) {
   const base = H - padB;
   const pts = values.slice(0, ultimo).map((v, i) => [x(i), y(v)]);
   const seg = curvaSegmentos(pts);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de linha"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cor};stop-opacity:.30"/><stop offset=".75" style="stop-color:${cor};stop-opacity:.04"/><stop offset="1" style="stop-color:${cor};stop-opacity:0"/></linearGradient></defs>`;
+  const descr = opt.titulo || `Gráfico de linha: ${labels.map((l, i) => i < ultimo ? `${l} ${money(values[i])}` : '').filter(Boolean).join(', ')}`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(descr)}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cor};stop-opacity:.30"/><stop offset=".75" style="stop-color:${cor};stop-opacity:.04"/><stop offset="1" style="stop-color:${cor};stop-opacity:0"/></linearGradient></defs>`;
   // linhas finas do ponto até o eixo
   if (!denso) pts.forEach(([px, py], i) => { svg += `<line class="drop ${opt.highlight === i ? 'sel' : ''}" x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${py.toFixed(1)}" y2="${base}"/>`; });
   if (pts.length > 1 && fimReal > 0) {
@@ -1662,7 +1675,8 @@ function groupedChart(series, labels, fullLabels, opt = {}) {
   const gap = 2;
   const bw = Math.max(3, Math.min(18, (step - 12) / k - gap));
   const y = v => padT + (H - padT - padB) * (1 - v / max);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas, gastos e investimentos por mês">`;
+  const gb = gradBarras(series.map(s => s.cls));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas, gastos e investimentos por mês">${gb.defs}`;
   for (const f of [0.5, 1]) svg += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(max * f)}" y2="${y(max * f)}"/>`;
   for (let i = 0; i < n; i++) {
     const cx = padL + step * i + step / 2;
@@ -1671,7 +1685,7 @@ function groupedChart(series, labels, fullLabels, opt = {}) {
       const v = s.values[i];
       if (v <= 0) return;
       const x = x0 + j * (bw + gap), yt = y(v), yb = H - padB, r = Math.min(3, bw / 2, yb - yt);
-      svg += `<path class="bar ${s.cls}" d="M${x},${yb} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${yb} Z"/>`;
+      svg += `<path class="bar ${s.cls}" ${gb.fill(s.cls)} d="M${x},${yb} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${yb} Z"/>`;
     });
     const rows = JSON.stringify(series.map(s => [s.name, s.values[i], s.cls]));
     svg += `<rect class="hit" x="${padL + step * i}" y="${padT}" width="${step}" height="${H - padT}" data-tip="${escapeHtml(fullLabels[i])}" data-rows="${escapeHtml(rows)}"/>`;
@@ -1716,7 +1730,9 @@ function barrasFluxo(series, keys, bal, opt = {}) {
   const base = H - padB;
   const y = v => padT + (base - padT) * (1 - v / max);
   const atual = keys.indexOf(ui.month);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas, gastos e investimentos por mês">`;
+  const gb = gradBarras(series.map(s => s.cls));
+  const resumo = keys.map((k, i) => `${monthName(k)}: ${series.map(s => `${s.name.toLowerCase()} ${money(s.values[i])}`).join(', ')}`).join('; ');
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas, gastos e investimentos por mês. ${escapeHtml(resumo)}">${gb.defs}`;
   for (let i = 0; i < n; i++) {
     const cx = padL + step * i + step / 2;
     const x0 = cx - (k * bw + (k - 1) * gap) / 2;
@@ -1725,7 +1741,7 @@ function barrasFluxo(series, keys, bal, opt = {}) {
       const v = s.values[i];
       if (v <= 0) return;
       const x = x0 + j * (bw + gap), yt = y(v), r = Math.min(bw / 2, base - yt);
-      svg += `<path class="bar cor ${s.cls} ${apagado ? 'apagado' : ''}" d="M${x},${base} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${base} Z"/>`;
+      svg += `<path class="bar cor ${s.cls} ${apagado ? 'apagado' : ''}" ${gb.fill(s.cls)} d="M${x},${base} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${base} Z"/>`;
     });
     // nome do mês (o atual numa pílula) e sobrou/faltou embaixo
     if (i === atual) svg += `<rect class="pilula" x="${(cx - 23).toFixed(1)}" y="${base + 6}" width="46" height="22" rx="11" style="fill:var(--accent)"/><text class="pilula-t" x="${cx.toFixed(1)}" y="${base + 21}" text-anchor="middle">${escapeHtml(monthName(keys[i], true))}</text>`;
