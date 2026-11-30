@@ -1,6 +1,6 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '40';
+VERSOES_JS.telas = '41';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
@@ -216,6 +216,7 @@ function renderHome() {
   $('#stats').hidden = futuro;
   renderCartao();
   renderAvisoBackup();
+  renderCompras();
   if (futuro) {
     const p = previsaoMes(ui.month);
     animarValor($('#heroTotal'), p.total);

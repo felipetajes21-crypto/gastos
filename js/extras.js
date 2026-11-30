@@ -1,6 +1,6 @@
 /* Gastos · extras.js: PIN, backup, orçamento geral, recorrências, próximos 30 dias, filtros, retrospectiva e tabelas. */
 'use strict';
-VERSOES_JS.extras = '40';
+VERSOES_JS.extras = '41';
 
 // ───────────────────────── Segurança: bloqueio com PIN ─────────────────────────
 // O PIN nunca é guardado: só um hash PBKDF2 (SHA-256, 150 mil voltas) com sal aleatório, neste aparelho.
@@ -46,11 +46,7 @@ function bloquear() {
   $('#blqSub').textContent = '';
   const t = tecladoPin($('#blqTeclado'), $('#blqPontos'), p.n || 4, async pin => {
     if (Date.now() < bloqueio.ate) return;
-    if (await conferePin(pin)) {
-      bloqueio.erros = 0;
-      tela.hidden = true; document.body.classList.remove('bloqueado');
-      return;
-    }
+    if (await conferePin(pin)) { desbloquear(); return; }
     bloqueio.erros++;
     if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
     $('#blqPontos').classList.remove('treme'); void $('#blqPontos').offsetWidth; $('#blqPontos').classList.add('treme');
@@ -58,6 +54,22 @@ function bloquear() {
     else $('#blqSub').textContent = 'PIN errado. Tente de novo.';
   });
   window.onkeydown = e => { if (tela.hidden) { window.onkeydown = null; return; } if (/^\d$/.test(e.key)) t.teclar(e.key); else if (e.key === 'Backspace') t.teclar('apagar'); };
+  // app Android novo: digital ou rosto (o PIN continua valendo)
+  const bio = $('#blqBio');
+  if (bio) bio.remove();
+  if (biometriaLigada()) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ghost'; b.id = 'blqBio';
+    b.innerHTML = ic('escudo') + 'Usar a digital';
+    b.onclick = () => NATIVO.autenticarBiometria();
+    $('#blqEsqueci').before(b);
+    setTimeout(() => { if (!tela.hidden) NATIVO.autenticarBiometria(); }, 350);
+  }
+}
+function desbloquear() {
+  bloqueio.erros = 0;
+  $('#bloqueio').hidden = true;
+  document.body.classList.remove('bloqueado');
 }
 // Criar ou trocar o PIN: digita duas vezes
 function openPin(trocar) {
@@ -141,9 +153,14 @@ function avisoOrcamento() {
   const pct = s.total / s.budget, mk = hojeKey();
   state.avisosOrc = state.avisosOrc || {};
   const ja = state.avisosOrc[mk] || 0;
-  if (pct >= 1 && ja < 100) { state.avisosOrc[mk] = 100; save(); return ` · passou do orçamento do mês (${money(s.budget)})`; }
-  if (pct >= 0.8 && ja < 80) { state.avisosOrc[mk] = 80; save(); return ` · ${Math.round(pct * 100)}% do orçamento do mês`; }
-  return '';
+  let msg = '';
+  if (pct >= 1 && ja < 100) { state.avisosOrc[mk] = 100; msg = ` · passou do orçamento do mês (${money(s.budget)})`; }
+  else if (pct >= 0.8 && ja < 80) { state.avisosOrc[mk] = 80; msg = ` · ${Math.round(pct * 100)}% do orçamento do mês`; }
+  if (!msg) return '';
+  save();
+  // na janelinha do widget o aviso some rápido: no app novo, vira notificação também
+  if (RAPIDO && temNativo('notificar')) NATIVO.notificar('Orçamento do mês', pct >= 1 ? `Você passou ${money(s.total - s.budget)} do orçamento de ${money(s.budget)}.` : `Você já usou ${Math.round(pct * 100)}% do orçamento de ${money(s.budget)}.`);
+  return msg;
 }
 
 // ───────────────────────── Recorrências ─────────────────────────
@@ -341,6 +358,103 @@ async function openRetro() {
     if (NATIVO) { toast('No app, segure o dedo na imagem ou tire um print para salvar', null, null, 'info'); return; }
     const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   };
+}
+
+// ───────────────────────── App Android (Fase 5) ─────────────────────────
+// Tudo aqui só aparece se o app instalado tiver o recurso: o site novo funciona no app antigo sem erro.
+const temNativo = nome => !!(NATIVO && typeof NATIVO[nome] === 'function');
+const lerJson = (txt, padrao) => { try { return JSON.parse(txt); } catch { return padrao; } };
+
+// Digital: só com PIN criado, com o recurso no app e com a digital cadastrada no celular
+function biometriaDisponivel() { try { return temNativo('biometriaDisponivel') && NATIVO.biometriaDisponivel() === 'sim'; } catch { return false; } }
+function biometriaLigada() { let on = false; try { on = localStorage.getItem('gastos.biometria') === '1'; } catch { /* ok */ } return on && !!pinSalvo() && temNativo('autenticarBiometria') && biometriaDisponivel(); }
+if (typeof window !== 'undefined') window.biometriaResultado = ok => { if (ok && !$('#bloqueio').hidden) desbloquear(); };
+
+// Backup automático: uma vez por semana, sempre no mesmo arquivo (Download/Gastos/gastos-backup-automatico.json)
+function backupAutomatico() {
+  if (!temNativo('salvarBackup') || ui.demo || !state.gastos.length) return;
+  let ligado = true, ultimo = 0;
+  try { ligado = localStorage.getItem('gastos.backupAuto') !== '0'; ultimo = +localStorage.getItem('gastos.ultimoBackupAuto') || 0; } catch { /* ok */ }
+  if (!ligado || Date.now() - ultimo < 7 * 864e5) return;
+  let r = 'erro';
+  try { r = NATIVO.salvarBackup(JSON.stringify(state, null, 1)); } catch { /* ok */ }
+  if (r === '') { try { localStorage.setItem('gastos.ultimoBackupAuto', String(Date.now())); localStorage.setItem('gastos.ultimoBackup', String(Date.now())); } catch { /* ok */ } }
+}
+
+// "Compras para confirmar": o que o app achou nas notificações dos bancos
+function comprasPendentes() { return temNativo('comprasPendentes') ? lerJson(NATIVO.comprasPendentes(), []) : []; }
+function renderCompras() {
+  const el = $('#comprasAviso');
+  if (!el) return;
+  const lista = ui.demo || RAPIDO ? [] : comprasPendentes();
+  el.hidden = !lista.length;
+  if (!lista.length) return;
+  const total = lista.filter(c => !c.entrada).reduce((s, c) => s + (parseAmount(c.valor) || 0), 0);
+  el.innerHTML = `<span class="linha-ic">${ic('sino')}</span><span class="linha-t"><b>${lista.length} compra${lista.length > 1 ? 's' : ''} para confirmar</b><small>Detectada${lista.length > 1 ? 's' : ''} nas notificações do banco${total ? ` · ${money(total)}` : ''}</small></span>${ic('dir', 'ic-sm seta')}`;
+  el.onclick = openCompras;
+}
+if (typeof window !== 'undefined') window.renderCompras = renderCompras;
+// lê o texto da notificação como se fosse digitado, na data em que a compra aconteceu
+function lerCompra(c) {
+  return parseMany(c.texto).map(({ text, p }) => {
+    if (c.quando) p.data = isoDate(new Date(c.quando));
+    const cat = categorize(p.desc, p.tipo || undefined).cat;
+    return { text, p, cat };
+  }).filter(x => x.p.valor);
+}
+function confirmarCompra(c) {
+  const itens = lerCompra(c);
+  if (!itens.length) { toast('Não entendi o valor dessa compra', null, null, 'alerta'); return []; }
+  const criados = itens.flatMap(x => commitEntry(x.text, x.p, x.cat));
+  NATIVO.removerCompra(c.id);
+  return criados;
+}
+function openCompras() {
+  const lista = comprasPendentes();
+  if (!lista.length) { renderCompras(); return; }
+  const quando = t => { const d = new Date(t); return `${relDay(isoDate(d))} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
+  openSheet(`<h3>${ic('sino')}Compras para confirmar</h3>
+    <p class="muted small">O app achou estas compras nas notificações do banco. Confirme para anotar (a categoria é escolhida sozinha; dá para trocar depois) ou ignore.</p>
+    <ul class="tx-list compras-lista">${lista.map((c, i) => { const it = lerCompra(c)[0]; const cat = it ? catById(it.cat) : catById('outros'); return `<li class="tx compra" data-i="${i}" style="--i:${i}"><div class="tx-row">${badge(cat)}<div class="info"><div class="d">${escapeHtml(c.titulo || c.texto)}</div><div class="meta">${escapeHtml([c.app, quando(c.quando), cat.nome].filter(Boolean).join(' · '))}</div></div></div><div class="compra-acoes"><button type="button" class="btn small ghost" data-c="ignorar">Ignorar</button><button type="button" class="btn small solid" data-c="ok">${ic('ok', 'ic-sm')}Confirmar</button></div></li>`; }).join('')}</ul>
+    <div class="sheet-actions"><button class="btn" value="cancel" formnovalidate>Fechar</button>${lista.length > 1 ? `<div class="right"><button type="button" class="btn solid" id="comprasTodas">Confirmar todas</button></div>` : ''}</div>`, () => {});
+  const depois = () => { save(); render(); renderCompras(); if (!comprasPendentes().length) $('#sheet').close(); else openCompras(); };
+  $$('#sheetForm .compra').forEach(li => {
+    const c = lista[+li.dataset.i];
+    $('[data-c=ok]', li).onclick = () => { const g = confirmarCompra(c); if (g.length) { if (navigator.vibrate) navigator.vibrate(10); toast(`Anotado: ${c.titulo || c.texto}`, null, null, 'ok'); } depois(); };
+    $('[data-c=ignorar]', li).onclick = () => { NATIVO.removerCompra(c.id); depois(); };
+  });
+  const todas = $('#comprasTodas');
+  if (todas) todas.onclick = () => { const n = lista.reduce((k, c) => k + (confirmarCompra(c).length ? 1 : 0), 0); toast(`${n} compra${n > 1 ? 's' : ''} anotada${n > 1 ? 's' : ''}`, null, null, 'ok'); depois(); };
+}
+
+// Apps ignorados: de quais apps o leitor de notificações não procura compras
+function openAppsIgnorados() {
+  const apps = lerJson(NATIVO.appsDetectados(), []).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+  openSheet(`<h3>${ic('celular')}Apps ignorados</h3>
+    <p class="muted small">Ligue para o Gastos <b>não</b> ler as notificações daquele app. WhatsApp, Telegram, Instagram e e-mail já são sempre ignorados.</p>
+    ${apps.length ? `<div class="linhas apps-lista">${apps.map((a, i) => `<label class="linha"><span class="linha-ic">${ic('celular')}</span><span class="linha-t">${escapeHtml(a.nome || a.pacote)}<small>${escapeHtml(a.pacote)}</small></span><input type="checkbox" class="switch" data-i="${i}" ${a.ignorado ? 'checked' : ''} aria-label="Ignorar ${escapeHtml(a.nome || a.pacote)}"></label>`).join('')}</div>`
+      : vazio('celular', 'Nenhum app mandou compra ainda. Quando o banco avisar uma compra, ele aparece aqui.')}
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn solid" value="cancel" formnovalidate>Pronto</button></div></div>`, () => {});
+  $$('#sheetForm .apps-lista input').forEach(inp => inp.onchange = () => NATIVO.ignorarApp(apps[+inp.dataset.i].pacote, inp.checked));
+}
+
+// Liga as opções do app novo em Ajustes (somem no app antigo e no navegador)
+function renderNativo() {
+  const temPin = !!pinSalvo();
+  const bioOk = temPin && temNativo('autenticarBiometria') && biometriaDisponivel();
+  $('#bioLinha').hidden = !bioOk;
+  try { $('#bioSwitch').checked = localStorage.getItem('gastos.biometria') === '1'; } catch { /* ok */ }
+  $('#backupAutoLinha').hidden = !temNativo('salvarBackup');
+  let ultimo = 0, ligado = true;
+  try { ultimo = +localStorage.getItem('gastos.ultimoBackupAuto') || 0; ligado = localStorage.getItem('gastos.backupAuto') !== '0'; } catch { /* ok */ }
+  $('#backupAutoSwitch').checked = ligado;
+  $('#backupAutoInfo').textContent = `Download/Gastos · ${ultimo ? 'último em ' + new Date(ultimo).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '') : 'ainda não feito'}`;
+  $('#appsIgnorados').hidden = !temNativo('appsDetectados');
+}
+function bindNativo() {
+  $('#bioSwitch').onchange = e => { try { localStorage.setItem('gastos.biometria', e.target.checked ? '1' : '0'); } catch { /* ok */ } if (e.target.checked) toast('Na próxima vez, é só usar a digital', null, null, 'escudo'); };
+  $('#backupAutoSwitch').onchange = e => { try { localStorage.setItem('gastos.backupAuto', e.target.checked ? '1' : '0'); } catch { /* ok */ } if (e.target.checked) { try { localStorage.removeItem('gastos.ultimoBackupAuto'); } catch { /* ok */ } backupAutomatico(); } renderNativo(); };
+  $('#appsIgnorados').onclick = openAppsIgnorados;
 }
 
 // ───────────────────────── Acessibilidade: gráficos em tabela ─────────────────────────

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ícone da tela de abertura (Android 12+): círculo com o degradê do app e a marca -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp" android:height="288dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M54,18a36,36 0,1 1,0 72a36,36 0,1 1,0 -72z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="28" android:startY="20" android:endX="82" android:endY="90"
+                android:startColor="#FF7B6CFF" android:endColor="#FF3E8BF8" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#B3FFFFFF" android:pathData="M39,56.5a4.5,4.5 0,0 1,4.5 4.5v9a4.5,4.5 0,0 1,-9 0v-9a4.5,4.5 0,0 1,4.5 -4.5z" />
+    <path android:fillColor="#DEFFFFFF" android:pathData="M54,46a4.5,4.5 0,0 1,4.5 4.5v19.5a4.5,4.5 0,0 1,-9 0v-19.5a4.5,4.5 0,0 1,4.5 -4.5z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M69,35.5a4.5,4.5 0,0 1,4.5 4.5v30a4.5,4.5 0,0 1,-9 0v-30a4.5,4.5 0,0 1,4.5 -4.5z" />
+</vector>

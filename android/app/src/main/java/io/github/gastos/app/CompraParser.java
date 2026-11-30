@@ -70,11 +70,15 @@ final class CompraParser {
         "(?i)(?:\\bde|\\bdo|\\bda|\\bremetente:?)\\s+([^.,;:!\\n()]{2,45})");
     // onde o nome acaba ("IFOOD foi aprovada", "MERCADO no valor de"…)
     private static final Pattern FIM_NOME = Pattern.compile(
-        "(?i)\\s+(?:foi|para o cart|para a conta|no cart|no credito|no debito|no valor|valor|com (?:o|seu|sua|cart)|via|aprovad\\w*|realizad\\w*|efetuad\\w*|autorizad\\w*|as \\d|às|em \\d|no dia|dia \\d|r\\$|final|pelo|pela|usando|hoje|ontem).*$");
+        "(?i)\\s+(?:foi|caiu|chegou|na sua conta|em sua conta|na conta|para o cart|para a conta|no cart|no credito|no debito|no valor|valor|com (?:o|seu|sua|cart)|via|aprovad\\w*|realizad\\w*|efetuad\\w*|autorizad\\w*|as \\d|às|em \\d|no dia|dia \\d|r\\$|final|pelo|pela|usando|hoje|ontem).*$");
     // palavras que vêm depois de "no/em/para" mas não são o lugar
     private static final Pattern NAO_E_LUGAR = Pattern.compile(
         "^(cartao|credito|debito|conta|valor|r\\$|seu|sua|app|aplicativo|banco|pix|dia|hoje|ontem|\\d)");
 
+    // Itaú/Santander: "..., em 21/11, às 14:30, SUPERMERCADO EXTRA." → o nome em maiúsculas no fim
+    private static final Pattern NOME_NO_FIM = Pattern.compile(",\\s*([A-Z][A-Z0-9 *&'.-]{2,40}?)\\.?\\s*$");
+    // PicPay: "para @fulano.silva"
+    private static final Pattern ARROBA = Pattern.compile("@([A-Za-z0-9_.]{2,30})");
     // SMS no formato "R$ 87,90, MERCADO EXTRA, 21/11": o nome vem logo depois do valor
     private static final Pattern NOME_APOS_VALOR = Pattern.compile("R\\$\\s*[\\d.]+,\\d{2}\\s*[,-]\\s*([A-Z][A-Z0-9 *&'.-]{2,40})");
 
@@ -100,11 +104,18 @@ final class CompraParser {
         if (!entrada && !gasto) return null;
 
         String metodo = n.contains("pix") ? "pix" : n.contains("debito") ? "débito" : (n.contains("credito") || n.contains("cartao")) ? "crédito" : "";
-        String onde = acharOnde(texto == null ? tudo : texto, entrada);
+        String onde = null;
+        Matcher ma = ARROBA.matcher(tudo);
+        if (ma.find()) onde = limpar(ma.group(1).replaceAll("[._]+", " "));
+        if (onde == null) onde = acharOnde(texto == null ? tudo : texto, entrada);
         if (onde == null && titulo != null) onde = acharOnde(titulo, entrada);
         if (onde == null) {
             Matcher mn = NOME_APOS_VALOR.matcher(tudo);
             if (mn.find()) onde = limpar(FIM_NOME.matcher(mn.group(1).trim()).replaceAll("").trim());
+        }
+        if (onde == null) {
+            Matcher mf = NOME_NO_FIM.matcher(texto == null ? tudo : texto.trim());
+            if (mf.find()) onde = limpar(mf.group(1).trim());
         }
         return new Compra(entrada, valor, onde, metodo);
     }
@@ -126,6 +137,7 @@ final class CompraParser {
 
     /** "IFOOD *RESTAURANTE XYZ" → "Ifood"; "PADARIA DO ZE LTDA" → "Padaria Do Ze". */
     private static String limpar(String s) {
+        s = s.replaceAll("\\s+-(\\s.*)?$", "").trim();   // "DROGASIL - 21/11" / "LOJAS AMERICANAS -"
         String[] partes = s.split("\\*");
         String p = partes[0].trim().isEmpty() && partes.length > 1 ? partes[1] : partes[0];
         p = p.replaceAll("(?i)\\b(ltda|me|eireli|s/?a)\\b\\.?", "").replaceAll("[^\\p{L}\\p{N}&' -]", " ").replaceAll("\\s+", " ").trim();

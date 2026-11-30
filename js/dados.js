@@ -74,7 +74,7 @@ const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 const KEY = 'gastos.v1';
 // Versão do código: tem que ser a mesma do <meta name="versao-app"> do index.html.
 // Se o celular juntar uma tela antiga com o código novo (memória/cache), o app se atualiza sozinho.
-const VERSAO_APP = '40';
+const VERSAO_APP = '41';
 VERSOES_JS.dados = VERSAO_APP;
 let state = load();
 aplicarTema();
@@ -112,6 +112,8 @@ function aplicarTema() {
   const escuro = t === 'escuro' || (t === 'sistema' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = escuro ? '#06070A' : '#F4F3EF'; m.removeAttribute('media'); });
   document.querySelectorAll('#temaSeg button').forEach(b => { const sel = b.dataset.tema === t; b.classList.toggle('sel', sel); b.setAttribute('aria-pressed', sel); });
+  const A = typeof window !== 'undefined' && window.Android;
+  if (A && typeof A.definirTema === 'function') { try { A.definirTema(escuro ? 'escuro' : 'claro'); } catch { /* app antigo */ } }
 }
 
 // ───────────────────────── App Android (widget) ─────────────────────────
@@ -121,16 +123,20 @@ const RAPIDO = typeof location !== 'undefined' && new URLSearchParams(location.s
 
 // Manda para o widget o resumo do mês atual ("Gasto em novembro: R$ 511,55")
 function atualizarWidget() {
-  if (!NATIVO || !NATIVO.atualizarWidget) return;
+  if (!NATIVO || !NATIVO.atualizarWidget || (typeof ui !== 'undefined' && ui.demo)) return;
   try {
     const mk = monthKey(new Date());
     const gasto = sum(inMonth(mk));
     const entrou = sum(ofType(mk, 'entrada'));
     const sobrou = Math.round((entrou - gasto - sumSigned(ofType(mk, 'invest'))) * 100) / 100;
     const mes = MONTHS[new Date().getMonth()];
+    const s = monthStats(mk);
+    let oculto = false;
+    try { oculto = !!localStorage.getItem('gastos.pin') || localStorage.getItem('gastos.ocultarAoAbrir') === '1' || localStorage.getItem('gastos.ocultar') === '1'; } catch { /* ok */ }
     NATIVO.atualizarWidget(JSON.stringify({
-      linha: `Gasto em ${mes}: ${money(gasto)}`,
-      sobrou: entrou ? `Sobrou ${money(sobrou)}` : '',
+      titulo: `Gasto em ${mes}`, valor: money(gasto), oculto,
+      sub: s.budget ? (gasto > s.budget ? `passou ${money(gasto - s.budget)} do orçamento` : `sobram ${money(s.budget - gasto)} do orçamento`) : entrou ? `sobrou ${money(sobrou)}` : `${s.items.length} gasto${s.items.length === 1 ? '' : 's'}`,
+      linha: `Gasto em ${mes}: ${money(gasto)}`, sobrou: entrou ? `Sobrou ${money(sobrou)}` : '',
     }));
   } catch (e) { /* widget é extra */ }
 }

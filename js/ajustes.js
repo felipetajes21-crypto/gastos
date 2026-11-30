@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '40';
+VERSOES_JS.ajustes = '41';
 
 // ── Ajustes
 function renderSettings() {
@@ -28,6 +28,7 @@ function renderSettings() {
   $('#pinInfo').textContent = temPin ? 'Ligado: o app pede o PIN ao abrir e ao voltar depois de 1 minuto.' : 'Pede um PIN de 4 a 6 números ao abrir o app.';
   try { $('#ocultarAoAbrir').checked = localStorage.getItem('gastos.ocultarAoAbrir') === '1'; } catch { /* ok */ }
   renderPersist();
+  renderNativo();
 }
 
 // ───────────────────────── Folhas de edição ─────────────────────────

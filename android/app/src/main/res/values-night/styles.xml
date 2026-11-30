@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- fundo e barras do sistema na cor do app desde o primeiro quadro (sem piscar ao abrir) -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fundo</item>
         <item name="android:statusBarColor">@color/fundo</item>
@@ -9,11 +10,13 @@
         <item name="android:colorAccent">@color/acento</item>
     </style>
 
+    <!-- janelinha do widget: presa embaixo, cantos de 28dp como o sheet do app -->
     <style name="QuickTheme" parent="android:Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@drawable/quick_bg</item>
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
         <item name="android:colorAccent">@color/acento</item>

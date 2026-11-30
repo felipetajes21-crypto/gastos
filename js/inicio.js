@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '40';
+VERSOES_JS.inicio = '41';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".
@@ -71,6 +71,7 @@ function init() {
   if (versaoTrocada()) return;
   ui.month = monthKey(new Date());
   bindSheetArrastar();
+  bindNativo();
   // segurança: PIN ao abrir e ao voltar depois de 1 minuto fora
   bloquear();
   document.addEventListener('visibilitychange', () => { if (document.hidden) bloqueio.escondidoEm = Date.now(); else if (bloqueio.escondidoEm && Date.now() - bloqueio.escondidoEm > 60000) bloquear(); });
@@ -192,11 +193,13 @@ function init() {
   // ?add=texto (atalhos do iPhone / Android) → já lança o gasto
   const params = new URLSearchParams(location.search);
   const pre = params.get('add') || params.get('text');
+  ui.compraId = params.get('compra');
   runRecurring();
   render();
   moverIndicador();
   loadRates(true);
   mostrarBoasVindas();
+  setTimeout(backupAutomatico, 1500);
   if (pre) { $('#quickInput').value = pre; updatePreview(); history.replaceState(null, '', location.pathname + (RAPIDO ? '?rapido=1' : '')); }
   atualizarWidget();
   if (RAPIDO) {

@@ -1,6 +1,6 @@
 /* Gastos · entrada.js: Entrada rápida (prévia, vários lançamentos) e microfone. */
 'use strict';
-VERSOES_JS.entrada = '40';
+VERSOES_JS.entrada = '41';
 
 // ───────────────────────── Entrada rápida ─────────────────────────
 // a linha de exemplos embaixo da caixa some depois dos primeiros lançamentos
@@ -174,6 +174,7 @@ function submitQuick(e) {
   });
   if (created[0].data.slice(0, 7) !== ui.month) ui.month = created[0].data.slice(0, 7);
   render();
+  if (RAPIDO && ui.compraId && NATIVO && typeof NATIVO.removerCompra === 'function') { NATIVO.removerCompra(ui.compraId); ui.compraId = null; }   // veio do aviso do banco: sai da caixa
   if (RAPIDO && NATIVO && NATIVO.fechar) { $('#rapidoOk').innerHTML = ic('ok') + escapeHtml(msg); $('#rapidoOk').hidden = false; setTimeout(() => NATIVO.fechar(), 900); return; }
   input.focus();
 }

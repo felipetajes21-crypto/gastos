@@ -918,3 +918,22 @@
   .meta-num { flex-wrap: wrap; row-gap: 2px; }
   .mini .v, .pos-val, .hero-value { overflow-wrap: anywhere; }
 }
+
+/* ───────────────────────── Fase 5 (app Android) ───────────────────────── */
+@layer telas {
+  .aviso-compras { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin: 0 0 var(--e3); padding: 10px 16px; border-radius: var(--r-md); border: 1px solid var(--accent-line); background: linear-gradient(120deg, var(--accent-soft), transparent 75%), var(--surface); color: var(--ink); text-align: left; font-size: 0.875rem; box-shadow: var(--elev-1); cursor: pointer; }
+  .aviso-compras .linha-ic { background: var(--grad); color: var(--on-accent); }
+  .aviso-compras .seta { color: var(--muted); }
+  .compras-lista .tx { cursor: default; padding-bottom: 10px; }
+  .compras-lista .tx + .tx { border-top: 1px solid var(--line); }
+  .compras-lista .tx + .tx .tx-row { border-top: 0; }
+  .compra-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+  .compra-acoes .btn { flex: 0 0 auto; }
+  .linha-solta { margin: 10px -18px -6px; width: calc(100% + 36px); border-top: 1px solid var(--line); }
+  .bloqueio .btn.ghost { margin-top: 14px; }
+  .apps-lista .linha { padding-left: 0; padding-right: 0; }
+  /* janelinha do widget: mesma cor e alça do sheet do app */
+  body.rapido { background: var(--surface); }
+  body.rapido main::before { content: ''; display: block; width: 40px; height: 5px; margin: -4px auto 12px; border-radius: 3px; background: var(--line-2); }
+  body.rapido .aviso-compras, body.rapido .aviso-backup { display: none !important; }
+}

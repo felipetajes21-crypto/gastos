@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gastos</title>
-  <meta name="versao-app" content="40">
+  <meta name="versao-app" content="41">
   <meta name="description" content="Controle de gastos rápido: digite o gasto e ele já cai na categoria certa.">
   <meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#06070A" media="(prefers-color-scheme: dark)">
@@ -99,6 +99,7 @@
       <div class="rapido-ok" id="rapidoOk" hidden></div>
 
       <div class="aviso-backup" id="avisoBackup" hidden role="status"></div>
+      <button type="button" class="aviso-compras" id="comprasAviso" hidden></button>
 
       <div class="card hero" id="heroCard">
         <div class="hero-top">
@@ -273,6 +274,7 @@
       <h2 class="grupo-t">Segurança</h2>
       <div class="card grupo linhas">
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg></span><span class="linha-t">Bloquear com PIN<small id="pinInfo">Pede um PIN de 4 a 6 números ao abrir o app.</small></span><input type="checkbox" class="switch" id="pinSwitch"></label>
+        <label class="linha" id="bioLinha" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Desbloquear com a digital<small>Ou com o rosto. O PIN continua valendo.</small></span><input type="checkbox" class="switch" id="bioSwitch"></label>
         <button type="button" class="linha" id="pinTrocar" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-editar"/></svg></span><span class="linha-t">Trocar o PIN</span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-olho-off"/></svg></span><span class="linha-t">Abrir com os valores ocultos<small>Toque no olho do Início para mostrar.</small></span><input type="checkbox" class="switch" id="ocultarAoAbrir"></label>
         <div class="linha estatica"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Armazenamento<small id="persistInfo">Verificando…</small></span></div>
@@ -287,6 +289,7 @@
           <p class="muted small nota">Quando o banco mandar uma notificação de compra ou Pix, o app te avisa: <b>“Você gastou R$ 45,90 em Ifood”</b>. Tocando no aviso, a compra já vem preenchida, é só confirmar. O app só procura compras nas notificações e <b>nada sai do seu celular</b>.</p>
           <p class="small avisos-status" id="avisosStatus"></p>
           <div class="row"><button class="btn solid" id="avisosAtivar">Ativar avisos</button><button class="btn" id="avisosTestar">Testar aviso</button></div>
+          <button type="button" class="linha linha-solta" id="appsIgnorados" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-celular"/></svg></span><span class="linha-t">Apps ignorados<small>Escolha de quais apps o Gastos não lê as notificações.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
           <details class="muted small avisos-ajuda"><summary>Aparece “Configuração restrita” e não deixa ativar?</summary>
             <p>O Android bloqueia essa permissão em apps instalados fora da Play Store até você liberar:</p>
             <ol><li>Toque em <b>Abrir informações do app</b> aqui embaixo.</li><li>Toque nos <b>⋮</b> (canto de cima) → <b>Permitir configurações restritas</b> e confirme.</li><li>Volte aqui e toque em <b>Ativar avisos</b> de novo.</li></ol>
@@ -305,6 +308,7 @@
       <h2 class="grupo-t">Dados e backup</h2>
       <div class="card grupo linhas">
         <button type="button" class="linha" id="exportJson"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></span><span class="linha-t">Salvar backup<small id="backupInfo">Seus dados ficam só neste aparelho.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+        <label class="linha" id="backupAutoLinha" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-repetir"/></svg></span><span class="linha-t">Backup automático semanal<small id="backupAutoInfo">Download/Gastos/gastos-backup-automatico.json</small></span><input type="checkbox" class="switch" id="backupAutoSwitch"></label>
         <label class="linha file-btn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-subir"/></svg></span><span class="linha-t">Restaurar backup<small>Substitui os dados deste aparelho.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg><input type="file" id="jsonInput" accept=".json,application/json" hidden></label>
         <button type="button" class="linha" id="pasteBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-colar"/></svg></span><span class="linha-t">Colar do Notion<small>Copie a página do mês no Notion e cole aqui.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <label class="linha file-btn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-arquivo"/></svg></span><span class="linha-t">Importar CSV<small>Arquivo exportado do Notion ou do banco.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg><input type="file" id="csvInput" accept=".csv,text/csv" hidden></label>
