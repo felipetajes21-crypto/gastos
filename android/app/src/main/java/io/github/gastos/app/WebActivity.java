@@ -2,14 +2,29 @@ package io.github.gastos.app;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -17,6 +32,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -28,28 +44,83 @@ import java.util.ArrayList;
 /**
  * Tela que mostra o site do Gastos dentro do app.
  * O app e a janelinha do widget usam o mesmo WebView "por baixo", então os dados são os mesmos.
+ * Tudo que é novo aqui o site só usa se existir (o site novo funciona no app antigo e vice-versa).
  */
 public abstract class WebActivity extends Activity {
     static final String SITE = "https://felipetajes21-crypto.github.io/gastos/";
     private static final int REQ_VOZ = 1;
     private static final int REQ_ARQUIVO = 2;
     private static final int REQ_NOTIF = 3;
+    private static final int ESCURO = 0xFF06070A, CLARO = 0xFFF4F3EF;
 
     protected WebView web;
+    private FrameLayout raiz;
     private ValueCallback<Uri[]> arquivoCallback;
 
     /** Endereço que esta tela abre. */
     protected abstract String endereco();
 
+    /** O app ocupa a tela toda (atrás das barras do sistema); a janelinha do widget não. */
+    protected boolean pontaAPonta() { return true; }
+
+    private SharedPreferences prefs() { return getSharedPreferences("app", MODE_PRIVATE); }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
-        web.setBackgroundColor(getColor(R.color.fundo));
-        setContentView(web);
+        raiz = new FrameLayout(this);
+        raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(raiz);
+        if (pontaAPonta()) bordaABorda();
+        // a cor do tema escolhido no app (pode ser diferente da do celular): pinta antes do site carregar, sem piscar
+        String tema = prefs().getString("tema", "");
+        aplicarCores(tema.isEmpty() ? sistemaEscuro() : "escuro".equals(tema));
         configurar(web);
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(endereco());
+        }
+    }
+
+    private boolean sistemaEscuro() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Android 15 (e 11+): o app desenha atrás das barras; o espaço delas vira margem com a cor do fundo. */
+    private void bordaABorda() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        Window w = getWindow();
+        w.setDecorFitsSystemWindows(false);
+        w.setStatusBarColor(0);
+        w.setNavigationBarColor(0);
+        if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+        raiz.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets barras = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets teclado = insets.getInsets(WindowInsets.Type.ime());
+            v.setPadding(barras.left, barras.top, barras.right, Math.max(barras.bottom, teclado.bottom));
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    /** Fundo e ícones das barras do sistema acompanhando o tema do app. */
+    void aplicarCores(boolean escuro) {
+        int cor = escuro ? ESCURO : CLARO;
+        raiz.setBackgroundColor(cor);
+        web.setBackgroundColor(cor);
+        Window w = getWindow();
+        if (pontaAPonta()) w.setBackgroundDrawable(new ColorDrawable(cor));
+        if (Build.VERSION.SDK_INT < 30) { w.setStatusBarColor(cor); w.setNavigationBarColor(cor); }
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int claro = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(escuro ? 0 : claro, claro);
+            }
+        } else {
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            int claro = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            d.setSystemUiVisibility(escuro ? f & ~claro : f | claro);
         }
     }
 
@@ -94,6 +165,8 @@ public abstract class WebActivity extends Activity {
         });
     }
 
+    private void js(String codigo) { if (web != null) web.evaluateJavascript(codigo, null); }
+
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -104,8 +177,8 @@ public abstract class WebActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
-        // o widget pode ter salvo algo enquanto esta tela estava em segundo plano
-        web.evaluateJavascript("window.recarregarDados && window.recarregarDados(); window.renderAvisos && window.renderAvisos()", null);
+        // o widget (ou o leitor de notificações) pode ter mudado algo enquanto esta tela estava em segundo plano
+        js("window.recarregarDados && window.recarregarDados(); window.renderAvisos && window.renderAvisos(); window.renderCompras && window.renderCompras()");
     }
 
     @Override
@@ -132,7 +205,7 @@ public abstract class WebActivity extends Activity {
                 ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                 if (r != null && !r.isEmpty()) texto = r.get(0);
             }
-            web.evaluateJavascript("window.vozNativa && window.vozNativa(" + (texto == null ? "null" : JSONObject.quote(texto)) + ")", null);
+            js("window.vozNativa && window.vozNativa(" + (texto == null ? "null" : JSONObject.quote(texto)) + ")");
         } else if (req == REQ_ARQUIVO && arquivoCallback != null) {
             arquivoCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             arquivoCallback = null;
@@ -151,7 +224,7 @@ public abstract class WebActivity extends Activity {
             startActivityForResult(i, REQ_VOZ);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "Reconhecimento de voz indisponível. Instale/atualize o app Google.", Toast.LENGTH_LONG).show();
-            web.evaluateJavascript("window.vozNativa && window.vozNativa(null)", null);
+            js("window.vozNativa && window.vozNativa(null)");
         }
     }
 
@@ -183,6 +256,75 @@ public abstract class WebActivity extends Activity {
         }
     }
 
+    /**
+     * Backup automático: sempre o mesmo arquivo, Download/Gastos/gastos-backup-automatico.json
+     * (substitui o anterior em vez de encher a pasta). Precisa de Android 10+.
+     */
+    String salvarBackup(String conteudo) {
+        if (Build.VERSION.SDK_INT < 29) return "sem-suporte";
+        try {
+            String nome = "gastos-backup-automatico.json";
+            String pasta = Environment.DIRECTORY_DOWNLOADS + "/Gastos/";
+            ContentResolver cr = getContentResolver();
+            Uri colecao = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            Uri uri = null;
+            try (Cursor c = cr.query(colecao, new String[]{MediaStore.Downloads._ID},
+                    MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + "=?", new String[]{nome, pasta}, null)) {
+                if (c != null && c.moveToFirst()) uri = ContentUris.withAppendedId(colecao, c.getLong(0));
+            }
+            if (uri == null) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Downloads.DISPLAY_NAME, nome);
+                v.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                v.put(MediaStore.Downloads.RELATIVE_PATH, pasta);
+                uri = cr.insert(colecao, v);
+            }
+            if (uri == null) return "Não consegui criar o arquivo";
+            try (OutputStream os = cr.openOutputStream(uri, "wt")) {
+                if (os == null) return "Não consegui salvar o arquivo";
+                os.write(conteudo.getBytes(StandardCharsets.UTF_8));
+            }
+            return "";
+        } catch (Exception e) {
+            return "Não consegui salvar: " + e.getMessage();
+        }
+    }
+
+    /** Digital ou rosto disponível e cadastrado no celular? */
+    boolean biometriaDisponivel() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                return bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
+            }
+            if (Build.VERSION.SDK_INT == 29) {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                return bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+            }
+            return Build.VERSION.SDK_INT == 28 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Pede a digital; responde para o site em window.biometriaResultado(true/false). */
+    void autenticar() {
+        if (Build.VERSION.SDK_INT < 28) { js("window.biometriaResultado && window.biometriaResultado(false)"); return; }
+        try {
+            BiometricPrompt.Builder b = new BiometricPrompt.Builder(this)
+                .setTitle("Desbloquear o Gastos")
+                .setSubtitle("Use a digital ou o rosto")
+                .setNegativeButton("Usar PIN", getMainExecutor(), (d, w) -> js("window.biometriaResultado && window.biometriaResultado(false)"));
+            if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+            b.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { js("window.biometriaResultado && window.biometriaResultado(true)"); }
+                @Override public void onAuthenticationError(int codigo, CharSequence msg) { js("window.biometriaResultado && window.biometriaResultado(false)"); }
+            });
+        } catch (Exception e) {
+            js("window.biometriaResultado && window.biometriaResultado(false)");
+        }
+    }
+
     /** Liga os avisos de compra: permissão de notificar (Android 13+) e depois o "Acesso às notificações". */
     void ativarAvisos() {
         if (!BancoListener.podeNotificar(this) && Build.VERSION.SDK_INT >= 33) {
@@ -211,7 +353,7 @@ public abstract class WebActivity extends Activity {
         if (req == REQ_NOTIF) {
             if (BancoListener.podeNotificar(this)) abrirAcessoNotificacoes();
             else Toast.makeText(this, "Sem permissão de notificação o app não consegue te avisar das compras.", Toast.LENGTH_LONG).show();
-            web.evaluateJavascript("window.renderAvisos && window.renderAvisos()", null);
+            js("window.renderAvisos && window.renderAvisos()");
         }
     }
 
@@ -230,7 +372,8 @@ public abstract class WebActivity extends Activity {
             runOnUiThread(() -> {
                 if (!BancoListener.podeNotificar(WebActivity.this)) { ativarAvisos(); return; }
                 CompraParser.Compra c = CompraParser.ler("teste", "Compra aprovada", "Compra de R$ 12,00 aprovada no crédito em VOLEI DA PRAIA");
-                if (c != null) BancoListener.avisar(WebActivity.this, c);
+                if (c != null) BancoListener.avisar(WebActivity.this, c, getPackageName());
+                js("window.renderCompras && window.renderCompras()");
             });
         }
 
@@ -267,6 +410,40 @@ public abstract class WebActivity extends Activity {
         public String salvarArquivo(String nome, String conteudo, String tipo) {
             return WebActivity.this.salvarArquivo(nome, conteudo, tipo);
         }
+
+        // ── novidades da Fase 5 (o site só usa se existirem) ──
+
+        /** "escuro" ou "claro": pinta as barras do sistema e lembra para a próxima abertura. */
+        @JavascriptInterface
+        public void definirTema(String tema) {
+            boolean escuro = "escuro".equals(tema);
+            prefs().edit().putString("tema", escuro ? "escuro" : "claro").apply();
+            runOnUiThread(() -> aplicarCores(escuro));
+        }
+
+        @JavascriptInterface
+        public String biometriaDisponivel() { return WebActivity.this.biometriaDisponivel() ? "sim" : "nao"; }
+
+        @JavascriptInterface
+        public void autenticarBiometria() { runOnUiThread(WebActivity.this::autenticar); }
+
+        @JavascriptInterface
+        public String salvarBackup(String conteudo) { return WebActivity.this.salvarBackup(conteudo); }
+
+        @JavascriptInterface
+        public String comprasPendentes() { return Compras.listar(WebActivity.this); }
+
+        @JavascriptInterface
+        public void removerCompra(String id) { Compras.remover(WebActivity.this, id); }
+
+        @JavascriptInterface
+        public String appsDetectados() { return Compras.apps(WebActivity.this); }
+
+        @JavascriptInterface
+        public void ignorarApp(String pacote, boolean sim) { Compras.ignorar(WebActivity.this, pacote, sim); }
+
+        @JavascriptInterface
+        public void notificar(String titulo, String texto) { BancoListener.notificarSimples(WebActivity.this, titulo, texto); }
     }
 
     /** Só a janelinha do widget fecha; o app principal ignora. */

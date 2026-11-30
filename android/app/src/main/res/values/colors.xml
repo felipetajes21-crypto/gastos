@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- iguais aos tokens do site (Porcelana) -->
 <resources>
-    <color name="fundo">#f6f6f3</color>
-    <color name="widget_fundo">#F2FFFFFF</color>
-    <color name="widget_campo">#FFF1F1EC</color>
-    <color name="widget_texto">#0b0b0b</color>
-    <color name="widget_texto2">#6b6a65</color>
-    <color name="acento">#2a78d6</color>
+    <color name="fundo">#F4F3EF</color>
+    <color name="superficie">#FFFFFF</color>
+    <color name="widget_fundo">#E6FFFFFF</color>
+    <color name="widget_borda">#14000000</color>
+    <color name="widget_campo">#FFF0EFEA</color>
+    <color name="widget_texto">#0C0D10</color>
+    <color name="widget_texto2">#4B4E58</color>
+    <color name="acento">#5B4BF0</color>
 </resources>

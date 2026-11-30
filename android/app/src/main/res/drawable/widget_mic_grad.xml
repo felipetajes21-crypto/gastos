@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- botão do microfone com o degradê do app (índigo → azul) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="315" android:startColor="#FF7B6CFF" android:endColor="#FF4C9BFF" />
+</shape>

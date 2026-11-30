@@ -38,7 +38,7 @@ Toque no microfone ao lado da caixa e fale normalmente. O app transforma a fala 
 
 ### Entradas e investimentos
 
-O app também registra o que **entra** e o que você **investe**. O tipo é detectado pelo texto (ou escolha em 💸 Gasto · 💰 Entrada · 📈 Investir, logo abaixo da caixa):
+O app também registra o que **entra** e o que você **investe**. O tipo é detectado pelo texto (ou escolha em **Gasto · Entrada · Investir**, logo abaixo da caixa):
 
 | Você digita | O app entende |
 |---|---|
@@ -61,8 +61,8 @@ Antes de salvar aparece uma prévia; se a categoria estiver errada, toque nela e
 
 Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora e R$ 100 em cada um dos 2 meses seguintes. Para uma compra antiga, informe a data da 1ª parcela: `conta 3x de 70 21/10`.
 
-- **Início → Gastos por mês:** os meses anteriores e os próximos num gráfico só; os que ainda não chegaram aparecem tracejados com o que você já tem para pagar (parcelas + fixos). Toque numa barra para abrir o mês.
-- **Início → Por categoria:** gráfico de pizza com as 5 maiores categorias do mês.
+- **Análise → Gastos por mês:** os meses anteriores e os próximos num gráfico só; os que ainda não chegaram aparecem tracejados com o que você já tem para pagar (parcelas + fixos). Toque num ponto para abrir o mês.
+- **Início → Por categoria:** rosca com as 5 maiores categorias do mês, cada uma na sua cor.
 - **Análise → A pagar nos próximos meses:** detalhe mês a mês, quanto falta pagar e quando termina a última parcela.
 - A seta **›** do topo vai até os meses futuros: lá aparece **“A pagar em dezembro”** com as parcelas e os fixos previstos.
 
@@ -76,11 +76,21 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 
 ## O que tem
 
-- **Início:** total do mês, comparação com o mesmo período do mês passado, previsão de quanto o mês vai fechar, quanto ainda pode gastar por dia, gastos por categoria e os últimos lançamentos.
-- **Gastos:** lista por dia, busca (em todos os meses) e filtro por categoria. Toque num gasto para editar ou excluir (com “desfazer”).
-- **Análise:** alertas automáticos (“Delivery está 40% acima do mês passado”, orçamento estourado, hábitos que se repetem), gasto por dia, últimos 6 meses, forma de pagamento e maiores gastos.
+- **Início (5 blocos):** mês numa pílula no topo; o **gasto do mês** em destaque, com a variação contra o mesmo período do mês passado, um mini-gráfico do acumulado, o **anel do orçamento** e quanto ainda pode gastar por dia; a **caixa de lançamento** (digitar ou falar); **Entrou · Gastou · Sobrou**; e categorias + últimos lançamentos. O **olho** esconde os valores (fica lembrado no aparelho).
+- **Extrato:** lista por dia com o total do dia fixo no topo, busca, filtros de tipo, categoria, **forma de pagamento** e **período** (mês, 3 meses, 12 meses, tudo). Toque para editar; **arraste para a esquerda para apagar** (com “desfazer”) ou para a direita para editar.
+- **Análise:** alertas automáticos em cartões (“Delivery está 40% acima do mês passado”, orçamento estourado, hábitos que se repetem), balanço do mês, entradas × saídas, categorias com orçamento, gasto ao longo do mês e por dia, últimos 6 meses, forma de pagamento e maiores gastos.
+- **Investir:** total com rendimento e **quanto rendeu este mês**, a etiqueta **“taxas de hoje 14:02”** (ou **“offline · taxas de ontem”**), meta do mês, caixinhas com anel de objetivo e Tesouro Direto.
+- **Próximos 30 dias (Análise):** contas fixas, parcelas e a fatura do cartão que vão cair, com o total que sai e entra. O app também percebe o que **se repete todo mês** (ex.: Internet, Academia) e sugere **Virar fixo**.
+- **Retrospectiva do mês (Análise):** um cartão-imagem com o total, as 3 maiores categorias e quanto sobrou, para salvar ou compartilhar.
+- **Orçamento do mês:** um total geral (Ajustes → Categorias e orçamentos) além do de cada categoria. O app avisa ao chegar em **80%** e ao **passar** do orçamento.
+- **Busca avançada (Extrato → Filtros):** datas, valor mínimo e máximo e **#tags** (escreva `almoço 40 #viagem`; a tag não muda a categoria). **Exportar** baixa só o resultado filtrado.
+- **Segurança (Ajustes):** bloqueio com **PIN** de 4 ou 6 números (guardado só como hash, nunca o número), pedido ao abrir e ao voltar depois de 1 minuto; opção de abrir com os valores ocultos. Esqueceu o PIN? A única saída é apagar os dados do aparelho e restaurar um backup.
+- **Backup:** o app pede ao navegador para não apagar os dados sozinho e avisa no Início depois de **14 dias sem backup**.
+- **Acessibilidade:** contraste AA, nomes em todos os botões de ícone, cada gráfico tem **ver em tabela**, e o layout aguenta a fonte grande do sistema (testado em 125% e 150%).
+- **Primeira vez:** três cartões de boas-vindas e o botão **Ver com dados de exemplo**, que mostra o app cheio com dados fictícios **sem gravar nada** (também em Ajustes → Sobre).
 - **Ajustes:**
-  - categorias com emoji, **orçamento mensal** e palavras-chave próprias;
+  - aparência: automático, claro ou escuro;
+  - categorias com emoji, **cor**, **orçamento mensal** e palavras-chave próprias;
   - **gastos fixos** (aluguel, academia, streaming…) lançados automaticamente todo mês;
   - **importar do Notion** (CSV) e **exportar para o Notion**;
   - backup/restauração em JSON.
@@ -115,6 +125,16 @@ Pronto: ícone na tela inicial, abre em tela cheia e funciona sem internet.
 
 Para testar no computador: `python3 -m http.server` na pasta e abra `http://localhost:8000`.
 
+## App Android
+
+O APK (`android/`) só abre o site por dentro, então as mudanças do site chegam sozinhas. Ele acrescenta o que só o celular faz:
+
+- **Widget:** em 4x1, a caixa “Digite o gasto…” e o microfone, transparente. Esticado para 4x2, vira um cartão com o **gasto do mês** (mostra “R$ ••••” se o app tiver PIN ou valores ocultos).
+- **Compras detectadas:** com o acesso às notificações ligado, a compra ou o Pix que o banco avisa vira um aviso e entra na caixa **“compras para confirmar”** no Início: confirme ou ignore com um toque. Lê Nubank, Inter, C6, Itaú, Bradesco, Santander, Mercado Pago, PicPay e Pix recebido. Em **Ajustes → Avisos de compra → Apps ignorados** você escolhe de quais apps ele não lê nada. Tudo fica no celular.
+- **Digital** para desbloquear (com PIN criado), **backup automático semanal** em `Download/Gastos/gastos-backup-automatico.json`, aviso de **orçamento** como notificação, barras do sistema na cor do tema, ícone e tela de abertura do app.
+
+Tudo isso só aparece se o APK instalado tiver o recurso: o site novo funciona no APK antigo sem erro. O APK é compilado pelo GitHub (`.github/workflows/android.yml`) e publicado em `releases/download/app/gastos.apk` a cada mudança em `android/` na `main`; o teste do leitor de notificações (`android/app/src/test/.../CompraParserTest.java`) roda antes.
+
 ## Seus dados
 
 Tudo fica salvo **só no aparelho** (localStorage), sem servidor e sem conta. Por isso:
@@ -122,15 +142,50 @@ Tudo fica salvo **só no aparelho** (localStorage), sem servidor e sem conta. Po
 - use **Ajustes → Salvar backup** de vez em quando (e para levar os dados a outro aparelho);
 - no iPhone, use pela tela de início (o Safari pode limpar dados de sites que você não abre há semanas — apps instalados não).
 
+## Taxas (CDI, Selic, IPCA e Tesouro)
+
+O robô `scripts/tesouro.py` busca as taxas a cada 2h em dias úteis e grava `rates.json`. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
+
+## Visual
+
+Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis no começo do `styles.css` (camadas: tokens → base → componentes → telas → movimento). Uma cor de destaque (índigo → azul), verde só para entradas, vermelho só para orçamento estourado e dourado para investimentos e metas. Ícones SVG ficam num sprite dentro do `index.html` (`ic('nome')` no código); emoji só nas categorias. Animações desligam com “reduzir movimento” do sistema.
+
+## Testes
+
+```
+node tests/parser.test.js     leitor de texto e voz (exemplos deste README)
+node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas e offline (Playwright)
+node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
+node tests/versoes.test.js    a versão é a mesma em todos os arquivos
+node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
+node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
+                              confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
+```
+
 ## Arquivos
 
 ```
-index.html            estrutura das telas
-styles.css            visual (tema claro/escuro automático)
-app.js                lógica: leitura do texto, categorização, gráficos, importação
-sw.js                 funcionamento offline
+index.html            estrutura das telas e sprite de ícones
+styles.css            visual (tokens, componentes, telas, gráficos e movimento)
+js/                   lógica, em scripts comuns carregados nesta ordem:
+  dados.js            categorias, estado, tema, ponte com o Android, utilidades, ícones e dinheiro
+  leitor.js           leitor de texto e voz (valor, data, parcelas, pagamento) e categorização
+  entrada.js          caixa de lançamento, prévia e microfone
+  telas.js            Início, Extrato, rosca e listas
+  analise.js          Análise e gráficos
+  investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
+  ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
+  extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
+  inicio.js           boas-vindas, modo exemplo e inicialização
+app.js                só recarrega uma tela antiga que ainda peça o arquivo único
+exemplo.js            dados fictícios do “Ver com dados de exemplo”
+sw.js                 funcionamento offline (rede primeiro, cache de reserva)
 manifest.webmanifest  instalação como app
-icons/                ícones
+icons/  fonts/        ícones do app e fonte Manrope
+tests/                testes (Node + Playwright)
+docs/redesign/        comparações de antes e depois
 ```
 
-Para adicionar palavras-chave padrão, edite `DEFAULT_CATEGORIES` no começo do `app.js` (ou faça pelo próprio app em Ajustes).
+**Ao publicar mudanças no site**, troque a versão com `python3 scripts/versao.py <número>`: ela fica igual no `<meta name="versao-app">` do `index.html`, no `CACHE` do `sw.js`, no `VERSAO_APP` do `js/dados.js` e no começo de cada `js/*.js`. Se o celular juntar arquivos de versões diferentes, o app se recarrega sozinho. `node tests/versoes.test.js` confere tudo. Arquivo novo entra no `ASSETS` do `sw.js`.
+
+Para adicionar palavras-chave padrão, edite `DEFAULT_CATEGORIES` no começo do `js/dados.js` (ou faça pelo próprio app em Ajustes).
