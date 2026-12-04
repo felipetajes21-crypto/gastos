@@ -92,7 +92,8 @@ function servidor(opts = {}) {
     const n3 = await pg.$$eval('#fullList .tx', l => l.length);
     conferir('período "3 meses" traz mais lançamentos', n3 > nMes, `${nMes} → ${n3}`);
     await pg.selectOption('#periodoFilter', 'mes');
-    const primeiro = await pg.$eval('#fullList .tx', li => ({ id: li.dataset.id, d: li.querySelector('.d').textContent }));
+    // o primeiro lançamento que já aconteceu (parcelas futuras abrem a edição com o calendário, sem os chips)
+    const primeiro = await pg.$$eval('#fullList .tx', lis => { const h = new Date(), hoje = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`; const li = lis.find(l => state.gastos.find(g => g.id === l.dataset.id).data <= hoje); return { id: li.dataset.id, d: li.querySelector('.d').textContent }; });
     const caixa = await pg.$eval(`#fullList .tx[data-id="${primeiro.id}"] .tx-row`, el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width * 0.7, y: r.y + r.height / 2 }; });
     await pg.mouse.move(caixa.x, caixa.y); await pg.mouse.down();
     for (let i = 1; i <= 10; i++) await pg.mouse.move(caixa.x - i * 22, caixa.y);

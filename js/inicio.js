@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '41';
+VERSOES_JS.inicio = '42';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".
@@ -106,6 +106,7 @@ function init() {
   window.addEventListener('online', () => { taxas.voltouInternet = true; loadRates(true); });
   window.addEventListener('offline', renderTaxasTag);
   addEventListener('resize', moverIndicador);
+  seguirIndicador();
   $('#quickForm').addEventListener('submit', submitQuick);
   $('#micBtn').onclick = toggleMic;
   // carrossel dos gráficos do mês: bolinhas acompanham o arrasto e levam ao gráfico

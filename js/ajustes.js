@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '41';
+VERSOES_JS.ajustes = '42';
 
 // ── Ajustes
 function renderSettings() {
@@ -438,11 +438,20 @@ function go(view) {
   if (document.startViewTransition && !calmo() && atual && atual.id !== 'view-' + view) document.startViewTransition(trocar);
   else trocar();
 }
-// pílula que desliza até a aba ativa
+// pílula que acompanha a aba ativa. A aba cresce com animação, então a pílula é medida de novo
+// a cada mudança de tamanho das abas (ResizeObserver) e no fim da animação, não só no clique.
 function moverIndicador() {
   const ind = $('#tabInd'), t = $('.tab.active');
   if (!ind || !t) return;
-  requestAnimationFrame(() => { ind.style.left = t.offsetLeft + 'px'; ind.style.width = t.offsetWidth + 'px'; });
+  ind.style.left = t.offsetLeft + 'px'; ind.style.width = t.offsetWidth + 'px';
+}
+function seguirIndicador() {
+  const bar = $('#tabbar');
+  if (!bar) return;
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => moverIndicador()); bar.querySelectorAll('.tab').forEach(t => ro.observe(t)); }
+  bar.addEventListener('transitionend', e => { if (e.target.classList.contains('tab')) moverIndicador(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moverIndicador);
+  moverIndicador();
 }
 let toastTimer;
 function toast(msg, actionLabel, action, icone) {

@@ -74,13 +74,15 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     await pg.click('[data-view=home]');
     conferir('aviso some depois do backup', await pg.isHidden('#avisoBackup'));
     // orçamento geral
+    // orçamento escolhido para que "mercado 100" passe dos 80% em qualquer dia do mês
+    const orc = await pg.evaluate(() => Math.ceil((monthStats(hojeKey()).total + 100) / 0.85));
     await pg.click('[data-view=settings]');
     await pg.click('#orcGeralBtn');
     await pg.fill('#sheetForm [data-moeda]', '');
-    await pg.type('#sheetForm [data-moeda]', '380000');
+    await pg.type('#sheetForm [data-moeda]', String(orc * 100));
     await pg.click('#sheetForm button[value=save]');
-    conferir('orçamento geral salvo', (await pg.evaluate(() => state.orcamentoMes)) === 3800);
-    conferir('hero usa o orçamento geral', (await pg.evaluate(() => monthStats(hojeKey()).budget)) === 3800);
+    conferir('orçamento geral salvo', (await pg.evaluate(() => state.orcamentoMes)) === orc);
+    conferir('hero usa o orçamento geral', (await pg.evaluate(() => monthStats(hojeKey()).budget)) === orc);
     await pg.click('[data-view=home]');
     await pg.fill('#quickInput', 'mercado 100'); await pg.click('button.primary');
     const t1 = await pg.textContent('#toast');
@@ -166,6 +168,29 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
       }
       await pg.evaluate(() => go('home'));
       await pg.screenshot({ path: path.join(__dirname, `saida-fonte-${tam}.png`) });
+    }
+    await ctx.close();
+  }
+
+  // ── Pílula da barra de abas: com animação ligada (como no celular) e com letra grande
+  for (const [w, fonte] of [[412, 16], [360, 16], [360, 20.8]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: 800 }, colorScheme: 'dark', reducedMotion: 'no-preference' });
+    await ctx.addInitScript(e => { if (!localStorage.getItem('gastos.v1')) localStorage.setItem('gastos.v1', e); }, JSON.stringify(estadoExemplo(new Date())));
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => erros.push(e.message));
+    await pg.goto(URL_APP);
+    await pg.evaluate(t => { document.documentElement.style.fontSize = t + 'px'; }, fonte);
+    for (const v of ['list', 'analysis', 'invest', 'settings', 'home']) {
+      await pg.click(`.tab[data-view=${v}]`);
+      await pg.waitForTimeout(900);
+      const r = await pg.evaluate(() => {
+        const t = document.querySelector('.tab.active'), s = t.querySelector('span');
+        const a = t.getBoundingClientRect(), i = document.querySelector('#tabInd').getBoundingClientRect();
+        return { dif: Math.abs(a.left - i.left) + Math.abs(a.width - i.width), corta: s.scrollWidth > s.clientWidth + 1, menor: Math.min(...[...document.querySelectorAll('.tab')].map(x => x.getBoundingClientRect().width)) };
+      });
+      conferir(`abas ${w}px fonte ${Math.round(fonte / 16 * 100)}%: pílula cobre a aba ${v}`, r.dif < 2, JSON.stringify(r));
+      conferir(`abas ${w}px fonte ${Math.round(fonte / 16 * 100)}%: nome da aba ${v} inteiro`, !r.corta);
+      conferir(`abas ${w}px: toque de 48px em ${v}`, r.menor >= 48, `${r.menor}px`);
     }
     await ctx.close();
   }

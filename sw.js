@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir offline. Troque a versão ao publicar mudanças.
-const CACHE = 'gastos-v41';
+const CACHE = 'gastos-v42';
 const ASSETS = ['./', 'index.html', 'styles.css', 'js/dados.js', 'js/leitor.js', 'js/entrada.js', 'js/telas.js', 'js/analise.js', 'js/investir.js', 'js/ajustes.js', 'js/extras.js', 'js/inicio.js', 'manifest.webmanifest', 'icons/icon.svg', 'fonts/manrope-latin.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'exemplo.js'];
 
 self.addEventListener('install', e => {

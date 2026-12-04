@@ -1,6 +1,6 @@
 /* Gastos · extras.js: PIN, backup, orçamento geral, recorrências, próximos 30 dias, filtros, retrospectiva e tabelas. */
 'use strict';
-VERSOES_JS.extras = '41';
+VERSOES_JS.extras = '42';
 
 // ───────────────────────── Segurança: bloqueio com PIN ─────────────────────────
 // O PIN nunca é guardado: só um hash PBKDF2 (SHA-256, 150 mil voltas) com sal aleatório, neste aparelho.

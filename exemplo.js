@@ -45,7 +45,8 @@
       if (d > hoje) gastos.push({ id: 'ex' + (++n), desc: `Tênis (${k + 1}/3)`, valor: 199.9, data: iso(d), cat: 'compras', metodo: 'credito', grupo, criado: d.getTime() });
     }
     const fixosLancados = {};
-    for (let m = 4; m >= 0; m--) for (const f of ['fx1', 'fx2', 'fx3']) fixosLancados[`${f}@${iso(dia(m, 1)).slice(0, 7)}`] = true;
+    // como no app: o fixo só conta como lançado depois que o dia dele chega
+    for (let m = 4; m >= 0; m--) for (const [f, d] of [['fx1', 10], ['fx2', 5], ['fx3', 8]]) if (dia(m, d) <= hoje) fixosLancados[`${f}@${iso(dia(m, 1)).slice(0, 7)}`] = true;
     return {
       gastos, fixosLancados,
       fixos: [

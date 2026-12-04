@@ -689,11 +689,11 @@
     display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 0.8125rem; font-weight: 750;
     transition: color .25s, flex-grow .35s var(--suave);
   }
-  .tab span { display: none; }
-  .tab.active { color: var(--ink); flex-grow: 1.9; }
+  .tab span { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tab.active { color: var(--ink); flex-grow: 2.5; }
   .tab.active span { display: inline; animation: entra-chip .3s var(--suave) both; }
   .tab.active .ic { color: var(--accent); }
-  .tab-ind { position: absolute; z-index: 0; top: 6px; height: 52px; left: 0; width: 0; border-radius: 20px; background: var(--accent-soft); border: 1px solid var(--accent-line); transition: left .35s var(--mola), width .35s var(--mola); }
+  .tab-ind { position: absolute; z-index: 0; top: 6px; height: 52px; left: 0; width: 0; border-radius: 20px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
   body.teclado .toast { bottom: 16px; }
 
