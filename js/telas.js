@@ -1,6 +1,6 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '42';
+VERSOES_JS.telas = '43';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
@@ -101,19 +101,25 @@ function catPizza(items, total, opt = {}) {
   const resto = todas.slice(max);
   const pedacos = fatias.map(f => ({ ...f, cor: corCat(f.cat) }));
   if (resto.length) pedacos.push({ id: '', outras: true, cor: COR_OUTRAS, cat: { nome: `Outras ${resto.length} categoria${resto.length > 1 ? 's' : ''}` }, valor: Math.round(resto.reduce((s, c) => s + c.valor, 0) * 100) / 100 });
-  const R = 60, SW = 15, C = 2 * Math.PI * R, varios = pedacos.length > 1;
+  const R = 60, SW = 16, C = 2 * Math.PI * R, varios = pedacos.length > 1;
+  // ponta reta e um respiro fixo entre as fatias: cada fatia ocupa exatamente o seu pedaço do anel,
+  // e as pequenas (1%, 2%) continuam visíveis como um tracinho, sem virar bolinha nem invadir a vizinha
+  const RESPIRO = varios ? 2.4 : 0, MIN = 1.6;
+  const lens = pedacos.map(f => (total ? f.valor / total * C : 0));
+  // garante o mínimo visível tirando o espaço das fatias grandes
+  const faltam = lens.reduce((a, l) => a + Math.max(0, MIN + RESPIRO - l), 0);
+  const grandes = lens.reduce((a, l) => a + (l > MIN + RESPIRO ? l : 0), 0) || 1;
+  const ajust = lens.map(l => (l > MIN + RESPIRO ? l - faltam * l / grandes : MIN + RESPIRO));
   let acc = 0;
-  const segs = pedacos.map(f => {
-    const len = total ? f.valor / total * C : 0;
-    // a ponta redonda avança SW/2 de cada lado: desconta isso + 3px de respiro entre as fatias
-    const dash = varios ? Math.max(0.001, len - SW - 3) : C;
-    const off = varios ? acc + SW / 2 + 1.5 : 0;
-    acc += len;
-    return `<circle class="hit seg" cx="80" cy="80" r="${R}" fill="none" stroke="${f.cor}" stroke-width="${SW}" stroke-linecap="${varios ? 'round' : 'butt'}" stroke-dasharray="${dash.toFixed(2)} ${(C - dash).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)" ${f.outras ? 'data-outras="1"' : `data-cat="${f.id}"`} data-tip="${escapeHtml(f.cat.nome)} · ${total ? Math.round(f.valor / total * 100) : 0}%" data-val="${f.valor}"/>`;
+  const segs = pedacos.map((f, i) => {
+    const dash = varios ? ajust[i] - RESPIRO : C;
+    const off = acc + RESPIRO / 2;
+    acc += ajust[i];
+    return `<circle class="hit seg" cx="80" cy="80" r="${R}" fill="none" stroke="${f.cor}" stroke-width="${SW}" stroke-linecap="butt" stroke-dasharray="${dash.toFixed(2)} ${(C - dash).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)" ${f.outras ? 'data-outras="1"' : `data-cat="${f.id}"`} data-tip="${escapeHtml(f.cat.nome)} · ${total ? Math.round(f.valor / total * 100) : 0}%" data-val="${f.valor}"/>`;
   }).join('');
   const resumo = pedacos.map(f => `${f.cat.nome}: ${money(f.valor)}`).join('; ');
   const svg = `<div class="chart pizza"><svg viewBox="0 0 160 160" role="img" aria-label="Gastos por categoria. Total ${money(total)}. ${escapeHtml(resumo)}">
-    <circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="${SW}"/>${segs}
+    ${segs}
     <text x="80" y="74" text-anchor="middle" class="pz-k">total</text><text x="80" y="96" text-anchor="middle" class="pz-v">${escapeHtml(moneyShort(total))}</text></svg></div>`;
   const linha = f => {
     const pct = total ? Math.round(f.valor / total * 100) : 0;

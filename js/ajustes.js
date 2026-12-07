@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '42';
+VERSOES_JS.ajustes = '43';
 
 // ── Ajustes
 function renderSettings() {
