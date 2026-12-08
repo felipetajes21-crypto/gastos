@@ -6,3 +6,4 @@ android/app/build/
 android/local.properties
 tests/saida/
 tests/saida-*.png
+historico.json

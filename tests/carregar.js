@@ -5,8 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-module.exports = function carregar(dadosSalvos, raiz = path.join(__dirname, '..')) {
-  const armazenado = {};
+// extra: outras chaves do localStorage já guardadas (ex.: 'gastos.rates', 'gastos.historico')
+module.exports = function carregar(dadosSalvos, raiz = path.join(__dirname, '..'), extra = {}) {
+  const armazenado = { ...extra };
   if (dadosSalvos) armazenado['gastos.v1'] = JSON.stringify(dadosSalvos);
   const elementoFalso = () => null;
   const ctx = {
@@ -30,7 +31,7 @@ module.exports = function carregar(dadosSalvos, raiz = path.join(__dirname, '..'
   for (const s of scripts.length ? scripts : ['app.js']) vm.runInContext(fs.readFileSync(path.join(raiz, s), 'utf8'), ctx, { filename: s });
   // expõe também as constantes (const/let não viram propriedades do contexto)
   vm.runInContext(`this.__estado = () => state;
-    for (const n of ['freshState', 'catById', 'tipoCat', 'tipoOf', 'catsOf', 'METHODS', 'TIPOS', 'money', 'isoDate', 'parseISO', 'sum', 'sumSigned', 'investPositions', 'balanceOf', 'monthKey', 'grow', 'fatorEntre', 'lotesRenda'])
+    for (const n of ['freshState', 'catById', 'tipoCat', 'tipoOf', 'catsOf', 'METHODS', 'TIPOS', 'money', 'isoDate', 'parseISO', 'sum', 'sumSigned', 'investPositions', 'balanceOf', 'monthKey', 'grow', 'fatorEntre', 'lotesRenda', 'diasUteis', 'rendimentoDoMes'])
       try { this[n] = eval(n); } catch { /* não existe nesta versão */ }`, ctx);
   ctx.armazenado = armazenado;
   return ctx;

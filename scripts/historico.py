@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Baixa do Banco Central a taxa de CADA DIA ÚTIL do CDI e da Selic e grava historico.json para o app.
+
+Com isso o app faz cada dia render com a taxa que valia naquele dia (como os bancos fazem),
+em vez de usar a taxa de hoje para o período inteiro.
+
+Séries do SGS (Banco Central), em % ao dia:
+  12 = CDI   ·   11 = Selic (over)
+
+Formato (pequeno): datas guardadas como "dias desde o início".
+  {"gerado": "...", "inicio": "2022-01-01",
+   "cdi":   {"dias": [2, 3, ...], "taxas": [0.034749, ...]},
+   "selic": {"dias": [...],     "taxas": [...]}}
+
+Uso: python3 scripts/historico.py historico.json [--teste arquivo-com-respostas.json]
+Só usa a biblioteca padrão do Python. Se o Banco Central não responder, não grava nada
+(o app continua com o histórico que já tinha guardado).
+"""
+import json
+import sys
+import time
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+UA = {"User-Agent": "Mozilla/5.0 (gastos-app; +https://github.com/felipetajes21-crypto/gastos)", "Accept": "application/json"}
+BRT = timezone(timedelta(hours=-3))
+URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados?formato=json&dataInicial={de}&dataFinal={ate}"
+SERIES = {"cdi": 12, "selic": 11}
+ANOS = 5   # do começo de (ano atual − 4) até hoje
+
+
+def baixar(url, tentativas=4):
+    erro = None
+    for i in range(tentativas):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            erro = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError(f"{url}: {erro}")
+
+
+def serie(nome, codigo, inicio, hoje, respostas=None):
+    """Busca ano a ano (o Banco Central limita o tamanho de cada consulta)."""
+    pontos = {}
+    for ano in range(inicio.year, hoje.year + 1):
+        de = max(inicio, date(ano, 1, 1)); ate = min(hoje, date(ano, 12, 31))
+        url = URL.format(serie=codigo, de=de.strftime("%d/%m/%Y"), ate=ate.strftime("%d/%m/%Y"))
+        dados = respostas[f"{nome}-{ano}"] if respostas is not None else baixar(url)
+        for p in dados:
+            d = datetime.strptime(p["data"], "%d/%m/%Y").date()
+            v = float(str(p["valor"]).replace(",", "."))
+            if not (0 <= v < 0.2):
+                raise RuntimeError(f"{nome} {d}: taxa estranha {v}")
+            pontos[d] = v
+    if len(pontos) < 100:
+        raise RuntimeError(f"{nome}: só {len(pontos)} dias")
+    return pontos
+
+
+def main(path, teste=None):
+    hoje = datetime.now(BRT).date()
+    inicio = date(hoje.year - (ANOS - 1), 1, 1)
+    respostas = None
+    if teste:
+        with open(teste, encoding="utf-8") as f:
+            t = json.load(f)
+        respostas, hoje, inicio = t["respostas"], date.fromisoformat(t["hoje"]), date.fromisoformat(t["inicio"])
+    out = {"gerado": datetime.now(BRT).isoformat(timespec="minutes"), "fonte": "Banco Central (SGS 12 e 11)", "inicio": inicio.isoformat()}
+    for nome, codigo in SERIES.items():
+        try:
+            pts = serie(nome, codigo, inicio, hoje, respostas)
+        except Exception as e:  # noqa: BLE001
+            print(f"Histórico do {nome} falhou: {e}", file=sys.stderr)
+            return 1
+        dias = sorted(pts)
+        out[nome] = {"dias": [(d - inicio).days for d in dias], "taxas": [pts[d] for d in dias]}
+        print(f"OK {nome}: {len(dias)} dias, de {dias[0]} a {dias[-1]} (último {pts[dias[-1]]}% ao dia)")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, separators=(",", ":"))
+    return 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    teste = None
+    if "--teste" in args:
+        i = args.index("--teste"); teste = args[i + 1]; del args[i:i + 2]
+    sys.exit(main(args[0] if args else "historico.json", teste))

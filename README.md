@@ -49,7 +49,7 @@ O app também registra o que **entra** e o que você **investe**. O tipo é dete
 
 - **Início → Balanço do mês:** entrou, gastou, investiu e quanto sobrou.
 - **Aba Investir:** total investido, onde está cada parte, aportes por mês. Toque num destino e informe o saldo que aparece no banco para ver o **rendimento**.
-- **Quanto rende:** cada investimento tem sua rentabilidade (ex.: caixinha 100% do CDI, CDB 110% do CDI, prefixado 13% ao ano, IPCA + 6%, poupança). O app usa o CDI/Selic/IPCA do dia (Banco Central) para estimar quanto vale hoje e quanto sobra depois do imposto de renda. Dá para digitar: `guardei 500 no cdb 110% do cdi`.
+- **Quanto rende:** cada investimento tem sua rentabilidade (ex.: caixinha 100% do CDI, CDB 110% do CDI, prefixado 13% ao ano, IPCA + 6%, poupança). O app faz **cada dia útil render com o CDI/Selic que valia naquele dia** (histórico do Banco Central), como o banco faz, para estimar quanto vale hoje e quanto sobra depois do IR e do IOF. Um investimento cadastrado hoje com data de abril rende com as taxas de abril, maio, junho… Dá para digitar: `guardei 500 no cdb 110% do cdi`.
 - **Tesouro Direto:** lista de títulos com as taxas oficiais do dia (Selic, Prefixado, IPCA+, Renda+, Educa+…). Ao investir você escolhe o título e o app estima o valor pelo preço oficial. As taxas são buscadas por um robô do GitHub (`scripts/tesouro.py`) a cada 2h em dias úteis.
 - **Análise → Entradas × saídas:** os últimos 6 meses lado a lado.
 - **Lançamentos fixos** aceitam entradas também (ex.: mesada todo dia 1).
@@ -144,7 +144,7 @@ Tudo fica salvo **só no aparelho** (localStorage), sem servidor e sem conta. Po
 
 ## Taxas (CDI, Selic, IPCA e Tesouro)
 
-O robô `scripts/tesouro.py` busca as taxas a cada 2h em dias úteis e grava `rates.json`. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
+O robô `scripts/tesouro.py` busca as taxas a cada 2h em dias úteis e grava `rates.json`. Junto, `scripts/historico.py` baixa do Banco Central a taxa de **cada dia útil** do CDI (série 12) e da Selic (série 11) dos últimos 5 anos e grava `historico.json` (~30 KB). Cada dia rende a taxa daquele dia × o percentual do investimento (ex.: 110% do CDI); os dias que o Banco Central ainda não publicou (normalmente só ontem e hoje), ou anteriores ao histórico, usam a taxa de hoje. Sem o arquivo, tudo usa a taxa de hoje, como antes. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
 
 ## Visual
 
@@ -157,6 +157,7 @@ node tests/parser.test.js     leitor de texto e voz (exemplos deste README)
 node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas e offline (Playwright)
 node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
 node tests/versoes.test.js    a versão é a mesma em todos os arquivos
+node tests/historico.test.js  rendimento dia a dia com o histórico do CDI/Selic (robô com dados falsos)
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px

@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '43';
+VERSOES_JS.investir = '44';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -9,6 +9,22 @@ VERSOES_JS.investir = '43';
 let TESOURO = null;
 try { TESOURO = JSON.parse(localStorage.getItem('gastos.rates')); if (TESOURO && !Array.isArray(TESOURO.titulos)) TESOURO = null; } catch { TESOURO = null; }
 const taxas = { buscando: false, falhou: false, ultima: 0, voltouInternet: false };
+// historico.json: a taxa de cada dia útil do CDI e da Selic (Banco Central), para os rendimentos
+// usarem a taxa que valia em cada dia em vez da taxa de hoje para o período todo.
+let HISTORICO = null;
+try { HISTORICO = JSON.parse(localStorage.getItem('gastos.historico')); if (HISTORICO && !HISTORICO.inicio) HISTORICO = null; } catch { HISTORICO = null; }
+async function loadHistorico(sinal) {
+  try {
+    const r = await fetch('historico.json', { cache: 'no-cache', signal: sinal });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j || !j.inicio || !(j.cdi && j.cdi.dias && j.cdi.dias.length)) return false;
+    if (HISTORICO && HISTORICO.gerado === j.gerado) return false;
+    HISTORICO = j; for (const k in _hist) delete _hist[k];
+    try { localStorage.setItem('gastos.historico', JSON.stringify(j)); } catch { /* cheio */ }
+    return true;
+  } catch { return false; }
+}
 async function loadRates(forcar = false) {
   if (taxas.buscando || (!forcar && Date.now() - taxas.ultima < 5 * 60000)) return;
   taxas.buscando = true; taxas.ultima = Date.now();
@@ -17,7 +33,9 @@ async function loadRates(forcar = false) {
   try {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const limite = setTimeout(() => ctrl && ctrl.abort(), 8000);
+    const hist = loadHistorico(ctrl ? ctrl.signal : undefined);
     const r = await fetch('rates.json', { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined });
+    await hist;
     clearTimeout(limite);
     if (r.ok) {
       const j = await r.json();
@@ -55,7 +73,7 @@ function renderTaxasTag() {
   el.innerHTML = `<i class="pt"></i>${off ? 'offline · ' : ''}${txt}`;
   el.title = `CDI, Selic, IPCA e Tesouro Direto${TESOURO.fonte ? ' · ' + TESOURO.fonte : ''}`;
 }
-// Quanto os investimentos renderam neste mês (estimado com a taxa de hoje; o Tesouro fica de fora)
+// Quanto os investimentos renderam neste mês (CDI/Selic com a taxa de cada dia; o Tesouro fica de fora)
 function rendimentoDoMes(posicoes) {
   const ini = parseISO(hojeKey() + '-01'), hoje = new Date();
   let r = 0;
@@ -65,13 +83,12 @@ function rendimentoDoMes(posicoes) {
       for (const l of p.impostos.lotes) {
         if (l.rate == null) continue;
         const de = parseISO(l.data) > ini ? parseISO(l.data) : ini;
-        r += l.valor - l.valor / Math.pow(1 + l.rate / 100, diasUteis(de, hoje) / 252);
+        r += l.valor - l.valor / fatorEntre(de, hoje, l.rate);
       }
     } else if (p.rend) {
-      const taxa = annualRate(p.rend);
-      if (taxa == null) continue;
+      if (annualRate(p.rend) == null) continue;
       const de = p.saldo && parseISO(p.saldo.data) > ini ? parseISO(p.saldo.data) : ini;
-      r += p.atual - p.atual / Math.pow(1 + taxa / 100, diasUteis(de, hoje) / 252);
+      r += p.atual - p.atual / fatorEntre(de, hoje, p.rend);
     }
   }
   return Math.max(0, Math.round(r * 100) / 100);
@@ -254,8 +271,45 @@ function rendTexto(r, comTaxa = true) {
   return base + (comTaxa && t != null && r.ind !== 'pre' ? ` (≈ ${pctFmt(Math.round(t * 100) / 100)}% ao ano)` : '');
 }
 const daysSince = iso => Math.max(0, Math.round((Date.now() - parseISO(iso).getTime()) / 864e5));
-// Rende por dia útil (taxa ao ano em base 252), igual ao CDI/Selic dos bancos
-const grow = (iso, rate) => rate == null ? 1 : Math.pow(1 + rate / 100, diasUteis(parseISO(iso), new Date()) / 252);
+// Rende por dia útil, como os bancos. Para CDI e Selic, cada dia rende a taxa daquele dia
+// (historico.json, do Banco Central) × o percentual do investimento; os dias que ainda não estão
+// no histórico (os mais recentes, ou antes dele) usam a taxa de hoje. Os demais rendem a taxa
+// ao ano em base 252. `taxa` pode ser um número (% ao ano) ou o rendimento ({ind, pct}).
+const _hist = {};
+function histSerie(ind, pct) {
+  const s = HISTORICO && HISTORICO[ind];
+  if (!s || !Array.isArray(s.dias) || !s.dias.length || s.dias.length !== (s.taxas || []).length) return null;
+  const k = ind + ':' + pct;
+  if (_hist[k]) return _hist[k];
+  const i0 = parseISO(HISTORICO.inicio);
+  const t = s.dias.map(d => new Date(i0.getFullYear(), i0.getMonth(), i0.getDate() + d).getTime());
+  const acum = new Float64Array(t.length + 1);   // soma dos log(1 + taxa do dia × percentual)
+  for (let i = 0; i < t.length; i++) acum[i + 1] = acum[i] + Math.log(1 + s.taxas[i] / 100 * pct / 100);
+  const u = new Date(t[t.length - 1]);
+  return (_hist[k] = { t, acum, ini: t[0], fim: new Date(u.getFullYear(), u.getMonth(), u.getDate() + 1).getTime() });
+}
+const _antes = (t, x) => { let lo = 0, hi = t.length; while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] < x) lo = m + 1; else hi = m; } return lo; };
+const _dia = d => { const x = typeof d === 'string' ? parseISO(d) : d; return new Date(x.getFullYear(), x.getMonth(), x.getDate()); };
+function fatorEntre(a, b, taxa) {
+  if (taxa == null) return 1;
+  const A = _dia(a), B = _dia(b);
+  if (B <= A) return 1;
+  if (typeof taxa === 'number') return Math.pow(1 + taxa / 100, diasUteis(A, B) / 252);
+  const r = taxa, m = mercado(), indice = r.ind === 'cdi' || r.ind === 'selic';
+  let porDia = null;   // quanto rende um dia útil fora do histórico
+  if (indice) { const base = r.ind === 'cdi' ? m.cdi : m.selicOver; if (base != null) porDia = (Math.pow(1 + base / 100, 1 / 252) - 1) * r.pct / 100; }
+  else { const an = annualRate(r); if (an != null) porDia = Math.pow(1 + an / 100, 1 / 252) - 1; }
+  const fora = (x, y) => (y > x && porDia != null ? Math.pow(1 + porDia, diasUteis(new Date(x), new Date(y))) : 1);
+  const h = indice ? histSerie(r.ind, r.pct) : null;
+  if (!h) return fora(+A, +B);
+  let f = 1;
+  if (+A < h.ini) f *= fora(+A, Math.min(+B, h.ini));          // antes do histórico
+  if (+B > h.fim) f *= fora(Math.max(+A, h.fim), +B);          // dias que o Banco Central ainda não publicou
+  const x = Math.max(+A, h.ini), y = Math.min(+B, h.fim);
+  if (y > x) f *= Math.exp(h.acum[_antes(h.t, y)] - h.acum[_antes(h.t, x)]);
+  return f;
+}
+const grow = (iso, taxa) => fatorEntre(iso, new Date(), taxa);
 // IR regressivo sobre o lucro (CDB, caixinha…): até 180 dias 22,5%; até 360, 20%; até 720, 17,5%; depois 15%
 const aliquotaIR = d => d <= 180 ? 0.225 : d <= 360 ? 0.20 : d <= 720 ? 0.175 : 0.15;
 const isentoIR = (r, c) => !!(r && (r.isento || r.ind === 'poupanca')) || /\b(lci|lca|poupanca)\b/.test(norm(c.nome));
@@ -263,7 +317,6 @@ const isentoIR = (r, c) => !!(r && (r.isento || r.ind === 'poupanca')) || /\b(lc
 const TABELA_IOF = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3, 0];
 const aliquotaIOF = d => d >= 30 ? 0 : TABELA_IOF[Math.max(0, d - 1)] / 100;
 const diasEntre = (a, b) => Math.max(0, Math.round((parseISO(b) - parseISO(a)) / 864e5));
-const fatorEntre = (a, b, rate) => rate == null ? 1 : Math.pow(1 + rate / 100, diasUteis(parseISO(a), parseISO(b)) / 252);
 // Cada depósito é um "lote" com o seu próprio relógio (IOF e IR contam a partir dele).
 // Um resgate tira primeiro dos depósitos mais antigos; os que sobram continuam com o tempo que já tinham.
 function lotesRenda(flows, rateOf, isento) {
@@ -314,16 +367,16 @@ function investPositions() {
     let atual = saldo ? Math.round((saldo.valor + sumSigned(items.filter(g => g.criado > saldo.ts))) * 100) / 100 : null;
     let titulos = null, estimado = false, liquido = null, rend = null, impostos = null;
     if (!isTesouroCat(c.id)) {
-      // Estima o valor de hoje: cada aporte/resgate rende desde a sua data (taxa de hoje).
+      // Estima o valor de hoje: cada aporte/resgate rende desde a sua data (CDI/Selic com a taxa de cada dia).
       rend = catRend(c.id);
       const flows = saldo ? items.filter(g => g.criado > saldo.ts) : items;
-      const rateOf = g => annualRate(g.rend || rend);
+      const rateOf = g => { const r = g.rend || rend; return annualRate(r) != null ? r : null; };
       if (!saldo && flows.some(g => rateOf(g) != null)) {
         impostos = lotesRenda(flows, rateOf, isentoIR(rend, c));
         atual = impostos.bruto; estimado = true;
         if (impostos.iof + impostos.ir > 0.004) liquido = impostos.liquido;
       } else if ((saldo && annualRate(rend) != null) || flows.some(g => rateOf(g) != null)) {
-        let v = saldo ? saldo.valor * grow(saldo.data, annualRate(rend)) : 0, gross = 0, ir = 0;
+        let v = saldo ? saldo.valor * grow(saldo.data, annualRate(rend) != null ? rend : null) : 0, gross = 0, ir = 0;
         for (const g of flows) {
           const f = grow(g.data, rateOf(g));
           v += signed(g) * f;

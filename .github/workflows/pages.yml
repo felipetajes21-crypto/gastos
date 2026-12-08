@@ -28,6 +28,9 @@ jobs:
       - name: Buscar taxas do Tesouro Direto
         timeout-minutes: 6
         run: python3 scripts/tesouro.py rates.json || echo "::warning::Não consegui atualizar as taxas do Tesouro agora"
+      - name: Buscar o histórico do CDI e da Selic (Banco Central)
+        timeout-minutes: 6
+        run: python3 scripts/historico.py historico.json || echo "::warning::Não consegui baixar o histórico do CDI agora"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
