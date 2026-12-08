@@ -7,6 +7,9 @@ on:
   schedule:
     # Atualiza as taxas do Tesouro Direto a cada 2h em dias úteis (08h–20h de Brasília)
     - cron: '17 11-23/2 * * 1-5'
+    # Cotações da carteira de ações: a cada 30 min durante o pregão da B3 (10h–18h de Brasília)
+    - cron: '47 13-20 * * 1-5'
+    - cron: '7 14-21 * * 1-5'
 
 permissions:
   contents: read
@@ -31,6 +34,18 @@ jobs:
       - name: Buscar o histórico do CDI e da Selic (Banco Central)
         timeout-minutes: 6
         run: python3 scripts/historico.py historico.json || echo "::warning::Não consegui baixar o histórico do CDI agora"
+      # Proventos da B3: baixados 1x por dia e guardados entre uma execução e outra
+      - name: Data de hoje
+        id: hoje
+        run: echo "dia=$(TZ=America/Sao_Paulo date +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: proventos
+          key: proventos-${{ steps.hoje.outputs.dia }}
+          restore-keys: proventos-
+      - name: Buscar cotações e proventos da B3 (carteira de ações)
+        timeout-minutes: 12
+        run: python3 scripts/ativos.py . || echo "::warning::Não consegui atualizar as cotações agora"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

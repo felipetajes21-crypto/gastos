@@ -1,6 +1,6 @@
 /* Gastos · entrada.js: Entrada rápida (prévia, vários lançamentos) e microfone. */
 'use strict';
-VERSOES_JS.entrada = '44';
+VERSOES_JS.entrada = '45';
 
 // ───────────────────────── Entrada rápida ─────────────────────────
 // a linha de exemplos embaixo da caixa some depois dos primeiros lançamentos
@@ -27,6 +27,13 @@ function updatePreview() {
   const text = $('#quickInput').value;
   const box = $('#preview');
   if (!text.trim()) { box.hidden = true; $('#quickHint').hidden = !mostrarDica(); pending = null; multi = null; return; }
+  const ordem = typeof lerOrdem === 'function' && temCarteira() ? lerOrdem(text) : null;
+  if (ordem) {
+    pending = { ordem }; multi = null;
+    updateSeg('invest');
+    box.innerHTML = ordemPrevia(ordem); box.hidden = false; $('#quickHint').hidden = true;
+    return;
+  }
   const items = parseMany(text);
   if (items.length > 1) { pending = null; renderMulti(items); return; }
   multi = null;
@@ -141,6 +148,15 @@ function submitQuick(e) {
   pararMic();
   if (!pending && !multi) updatePreview();
   let created, msg;
+  if (pending && pending.ordem) {
+    const r = lancarOrdemTexto(pending.ordem);
+    input.value = ''; pending = null; ui.tipoForce = null; updatePreview(); updateSeg(null);
+    if (!r) return;
+    if (voz.falou) { falar(r.msg); voz.falou = false; }
+    toast(r.msg, 'desfazer', () => { state.gastos = state.gastos.filter(x => x !== r.g); sincronizarProventos(); save(); render(); });
+    render(); input.focus();
+    return;
+  }
   if (multi) {
     const semValor = multi.filter(m => !m.p.valor);
     if (semValor.length) { toast(`Faltou o valor em “${semValor[0].p.desc || semValor[0].text}”`); input.focus(); return; }

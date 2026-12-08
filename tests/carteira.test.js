@@ -9,6 +9,8 @@ const { execFileSync } = require('child_process');
 const carregar = require('./carregar');
 
 let ok = 0, falhas = 0;
+// sem tela no teste: as atualizações de fundo (render depois do fetch) não têm onde desenhar
+process.on('unhandledRejection', () => {});
 const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; console.log(`✗ ${nome} ${extra}`); } };
 const perto = (a, b, tol = 0.006) => a != null && b != null && Math.abs(a - b) <= tol;
 
@@ -28,6 +30,7 @@ const diasFrente = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.g
 const linha = (bdi, tick, nome, esp, preco, isin) => {
   let l = `01${iso(hoje).replace(/-/g, '')}${bdi}${tick.padEnd(12)}010${nome.padEnd(12)}${esp.padEnd(10)}${''.padEnd(3)}${'R$'.padEnd(4)}`;
   l += '0'.repeat(13 * 4) + String(Math.round(preco * 100)).padStart(13, '0');
+  l = l.padEnd(170, '0') + String(Math.round(preco * 1e6) * (tick === 'PETR4' ? 9 : 1)).padStart(18, '0');   // volume
   l = l.padEnd(230, '0') + isin + '100';
   return l;
 };
@@ -76,6 +79,7 @@ conferir('robô: lista todos os ativos à vista', Object.keys(A.a).length === at
 conferir('robô: preço do pregão (brapi) quando tem', A.a.PETR4[2] === 40.62 && A.a.PETR4[3] === -3.7 && A.aoVivo === true);
 conferir('robô: fechamento da B3 quando a brapi não tem', A.a.AAPL34[2] === 98.98 && A.a.AAPL34[1] === 'bdr' && A.a.AAPL34[3] === null);
 conferir('robô: tipos (FII, ETF, ação)', A.a.MXRF11[1] === 'fii' && A.a.BOVA11[1] === 'etf' && A.a.PETR4[1] === 'acao', JSON.stringify([A.a.MXRF11, A.a.BOVA11]));
+conferir('robô: volume para ordenar a busca', A.a.PETR4[5] > A.a.PETR3[5] && A.a.AAPL34[5] === Math.round(98.98 * 1e4), JSON.stringify([A.a.PETR4, A.a.AAPL34]));
 conferir('robô: nome limpo', A.a.MXRF11[0] === 'MAXI RENDA', A.a.MXRF11[0]);
 const prov = t => JSON.parse(fs.readFileSync(path.join(SAIDA, 'proventos', `${t}.json`), 'utf8'));
 conferir('robô: proventos pelo ISIN certo (PN ≠ ON)', prov('PETR4').e.length === 3 && prov('PETR3').e.length === 1, JSON.stringify(prov('PETR4').e));
@@ -162,6 +166,19 @@ conferir('mês começa com o saldo do fim do mês anterior', perto(cm.ini, app.s
 // carteira no total investido
 const pos = app.investPositions().find(p => p.c.id === 'cart-1');
 conferir('carteira aparece em Meus investimentos com o valor das cotações', pos && pos.carteira && perto(pos.atual, Math.round(150 * 40.62 * 100) / 100), JSON.stringify(pos && { atual: pos.atual, aportado: pos.aportado }));
+
+// ── Compra e venda digitadas na entrada rápida
+const o1 = app.lerOrdem('comprei 10 petr4 a 38,50');
+conferir('lê "comprei 10 petr4 a 38,50"', o1 && !o1.venda && o1.t === 'PETR4' && o1.q === 10 && o1.p === 38.5 && o1.data === iso(hoje), JSON.stringify(o1));
+const o2 = app.lerOrdem('vendi 5 cotas do mxrf11 por 10 ontem');
+conferir('lê "vendi 5 cotas do mxrf11 por 10 ontem"', o2 && o2.venda && o2.t === 'MXRF11' && o2.q === 5 && o2.p === 10 && o2.data === diasAtras(1), JSON.stringify(o2));
+const o3 = app.lerOrdem('compra 100 bova11');
+conferir('sem preço usa a cotação', o3 && o3.p === 165.01 && !o3.precoInformado, JSON.stringify(o3));
+conferir('não confunde com gasto comum', app.lerOrdem('comprei pão 10') === null && app.lerOrdem('mercado 150') === null && app.lerOrdem('uber 20') === null);
+const antesN = s0.gastos.length;
+const r1 = app.lancarOrdemTexto(o1);
+conferir('lança a compra na carteira', r1 && s0.gastos.length === antesN + 1 && r1.g.cat === 'cart-1' && r1.g.valor === 385 && r1.g.ativo.q === 10);
+conferir('carteira soma a compra digitada', app.posicaoCarteira('cart-1').lista.find(a => a.t === 'PETR4').q === 160);
 
 console.log(`\ncarteira: ${ok} ok, ${falhas} falha(s)`);
 process.exitCode = falhas ? 1 : 0;

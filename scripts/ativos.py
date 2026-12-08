@@ -131,7 +131,8 @@ def ler_cotahist(linhas):
             continue
         espec = ln[39:49].split()
         ativos[t] = {"nome": ln[27:39].strip(), "espec": espec[0] if espec else "", "tipo": BDI[bdi],
-                     "fech": int(ln[108:121]) / 100, "isin": ln[230:242]}
+                     "fech": int(ln[108:121]) / 100, "isin": ln[230:242],
+                     "vol": int(ln[170:188] or 0) // 100}   # volume financeiro do dia (R$), para ordenar a busca
     return ativos
 
 
@@ -157,7 +158,8 @@ def montar_ativos(f, hoje):
         nome = limpar_nome(v["name"]) if v.get("name") and v["name"] != t else f"{a['nome'].title()} {a['espec']}".strip()
         preco = float(v["close"]) if v.get("close") else a["fech"]
         var = round(float(v["change"]), 2) if v.get("change") is not None and v.get("close") else None
-        out[t] = [nome, tipo, round(preco, 4), var, a["fech"]]
+        vol = int(v["volume"] * preco) if isinstance(v.get("volume"), (int, float)) and v["volume"] > 0 else a["vol"]
+        out[t] = [nome, tipo, round(preco, 4), var, a["fech"], vol]
     return dia, ativos, out, bool(ao_vivo)
 
 
@@ -238,7 +240,7 @@ def main(saida=".", teste=None, forcar=False):
         print(f"Ativos falharam: {e}", file=sys.stderr)
         return 1
     out = {"gerado": datetime.now(BRT).isoformat(timespec="minutes"), "fechamento": dia.isoformat(), "aoVivo": ao_vivo,
-           "campos": ["nome", "tipo", "preço", "variação do dia %", "fechamento do último pregão"], "a": lista}
+           "campos": ["nome", "tipo", "preço", "variação do dia %", "fechamento do último pregão", "volume R$"], "a": lista}
     with open(os.path.join(saida, "ativos.json"), "w", encoding="utf-8") as fp:
         json.dump(out, fp, ensure_ascii=False, separators=(",", ":"))
     print(f"ativos.json: {len(lista)} ativos · preços {'do pregão (brapi)' if ao_vivo else f'de fechamento ({dia})'}")

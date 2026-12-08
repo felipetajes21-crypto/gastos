@@ -949,7 +949,8 @@
   .cart-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
   .cart-resumo > div { padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); min-width: 0; }
   .cart-resumo small { display: block; font-size: var(--t-mini); color: var(--muted); font-weight: 600; }
-  .cart-resumo b { display: block; font-size: 0.9375rem; font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; }
+  .cart-resumo b { display: block; font-size: clamp(0.8125rem, 3.7vw, 0.9375rem); font-weight: 800; margin-top: 2px; white-space: nowrap; letter-spacing: -0.01em; }
+  .cart-resumo > div { overflow: hidden; }
   .cart-resumo b + small { margin-top: 2px; font-weight: 700; }
   .cart-receber { display: flex; align-items: center; gap: 6px; margin: 0 0 8px !important; color: var(--ink-2); }
   .aviso-ev { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px !important; padding: 10px 12px; border-radius: var(--r-sm); background: var(--ouro-soft, var(--surface-2)); color: var(--ink-2); }

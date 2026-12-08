@@ -31,7 +31,7 @@ module.exports = function carregar(dadosSalvos, raiz = path.join(__dirname, '..'
   for (const s of scripts.length ? scripts : ['app.js']) vm.runInContext(fs.readFileSync(path.join(raiz, s), 'utf8'), ctx, { filename: s });
   // expõe também as constantes (const/let não viram propriedades do contexto)
   vm.runInContext(`this.__estado = () => state;
-    for (const n of ['freshState', 'catById', 'tipoCat', 'tipoOf', 'catsOf', 'METHODS', 'TIPOS', 'money', 'isoDate', 'parseISO', 'sum', 'sumSigned', 'investPositions', 'balanceOf', 'monthKey', 'grow', 'fatorEntre', 'lotesRenda', 'diasUteis', 'rendimentoDoMes', 'posicaoCarteira', 'sincronizarProventos', 'ignorarProvento', 'saldoContaEm', 'contaDoMes', 'provsDoAtivo'])
+    for (const n of ['freshState', 'catById', 'tipoCat', 'tipoOf', 'catsOf', 'METHODS', 'TIPOS', 'money', 'isoDate', 'parseISO', 'sum', 'sumSigned', 'investPositions', 'balanceOf', 'monthKey', 'grow', 'fatorEntre', 'lotesRenda', 'diasUteis', 'rendimentoDoMes', 'posicaoCarteira', 'sincronizarProventos', 'ignorarProvento', 'saldoContaEm', 'contaDoMes', 'provsDoAtivo', 'lerOrdem', 'lancarOrdemTexto'])
       try { this[n] = eval(n); } catch { /* não existe nesta versão */ }`, ctx);
   ctx.armazenado = armazenado;
   return ctx;

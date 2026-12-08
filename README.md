@@ -74,6 +74,20 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 - **Caixinha do cartão:** guarde ali o dinheiro da fatura (ou ligue o **guardar automático** de cada compra no crédito). Ela rende, mas **não conta como investimento** — a compra já contou como gasto, então nada é contado duas vezes.
 - **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo.
 
+### Saldo em conta
+
+Em **Ajustes → Conta** (ou no card do mês, no Início) informe quanto tem na conta agora. Daí em diante o app acompanha sozinho: entradas somam, gastos tiram, **investir tira e resgatar devolve** (tirar da caixinha, vender ação), proventos somam. Compras no crédito só saem quando a fatura é paga (se o cartão estiver configurado). O que **sobra num mês passa para o próximo** — e o que faltou também: o mês seguinte começa com o saldo que ficou, não do zero. O Início mostra “Na conta” no lugar de “Sobrou”; lançamentos com data anterior ao saldo informado não mexem nele (já estavam contados no valor que você digitou).
+
+### Carteira de ações
+
+Em **Investir → + carteira** crie quantas carteiras quiser e registre compras e vendas de **qualquer ativo da B3** (ações, FIIs, ETFs, BDRs, units). Ou digite no Início: `comprei 10 petr4 a 38,50`, `vendi 50 mxrf11 a 10 ontem` (sem preço, usa a cotação). O app mostra:
+
+- **Cotação atual** de cada ativo (atraso de ~15 min), preço médio, resultado em R$ e %, e o peso de cada um na carteira; a venda usa o preço médio e mostra o lucro realizado.
+- **Proventos** (dividendos, JCP, rendimentos de FII): calculados pela quantidade que você tinha na **data com**. Os já pagos **entram sozinhos como entradas** (categoria Proventos) na data do pagamento, e somam no saldo em conta; os anunciados aparecem em “a receber”. JCP já vem com os 15% de IR descontados. Apagou um provento? Ele não volta.
+- **Desdobramentos, grupamentos e bonificações** não são aplicados sozinhos: o app avisa para você conferir a quantidade.
+
+De onde vêm os dados (tudo grátis, sem chave): o robô `scripts/ativos.py` roda a cada 30 min no horário do pregão e grava `ativos.json` (~90 KB, todos os ativos à vista, a partir do arquivo oficial de cotações da B3 — COTAHIST — e da lista pública da brapi.dev) e `proventos/TICKER.json` (do site da B3, 1x por dia, guardado em cache entre execuções). Para os ativos que estão na sua carteira, o app também pergunta direto à brapi.dev a cada 5 min. Sem internet, usa as últimas cotações guardadas.
+
 ## O que tem
 
 - **Início (5 blocos):** mês numa pílula no topo; o **gasto do mês** em destaque, com a variação contra o mesmo período do mês passado, um mini-gráfico do acumulado, o **anel do orçamento** e quanto ainda pode gastar por dia; a **caixa de lançamento** (digitar ou falar); **Entrou · Gastou · Sobrou**; e categorias + últimos lançamentos. O **olho** esconde os valores (fica lembrado no aparelho).
@@ -158,6 +172,7 @@ node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas 
 node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
 node tests/versoes.test.js    a versão é a mesma em todos os arquivos
 node tests/historico.test.js  rendimento dia a dia com o histórico do CDI/Selic (robô com dados falsos)
+node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos e saldo em conta
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
@@ -175,6 +190,7 @@ js/                   lógica, em scripts comuns carregados nesta ordem:
   telas.js            Início, Extrato, rosca e listas
   analise.js          Análise e gráficos
   investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
+  carteira.js         saldo em conta, carteira de ações, cotações e proventos
   ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
   extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
   inicio.js           boas-vindas, modo exemplo e inicialização
