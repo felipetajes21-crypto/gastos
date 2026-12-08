@@ -26,11 +26,12 @@ UA = {"User-Agent": "Mozilla/5.0 (gastos-app; +https://github.com/felipetajes21-
       "Cache-Control": "no-cache", "Pragma": "no-cache"}   # sem isso o Banco Central às vezes responde 304 sem conteúdo
 BRT = timezone(timedelta(hours=-3))
 URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados?formato=json&dataInicial={de}&dataFinal={ate}"
+ULTIMOS = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados/ultimos/20?formato=json"
 SERIES = {"cdi": 12, "selic": 11}
 ANOS = 5   # do começo de (ano atual − 4) até hoje
 
 
-def baixar(url, tentativas=5):
+def baixar(url, tentativas=3):
     erro = None
     for i in range(tentativas):
         try:
@@ -49,8 +50,26 @@ def serie(nome, codigo, inicio, hoje, respostas=None):
     pontos = {}
     for ano in range(inicio.year, hoje.year + 1):
         de = max(inicio, date(ano, 1, 1)); ate = min(hoje, date(ano, 12, 31))
-        url = URL.format(serie=codigo, de=de.strftime("%d/%m/%Y"), ate=ate.strftime("%d/%m/%Y"))
-        dados = respostas[f"{nome}-{ano}"] if respostas is not None else baixar(url)
+        if respostas is not None:
+            dados = respostas[f"{nome}-{ano}"]
+        else:
+            try:
+                dados = baixar(URL.format(serie=codigo, de=de.strftime("%d/%m/%Y"), ate=ate.strftime("%d/%m/%Y")))
+            except Exception as e:  # noqa: BLE001
+                # o Banco Central às vezes recusa o ano inteiro (ex.: "304"): tenta mês a mês
+                print(f"  {nome} {ano}: {e} · tentando mês a mês", file=sys.stderr)
+                dados = []
+                for mes in range(de.month, ate.month + 1):
+                    m0 = max(de, date(ano, mes, 1))
+                    m1 = min(ate, date(ano + (mes == 12), mes % 12 + 1, 1) - timedelta(days=1))
+                    try:
+                        dados += baixar(URL.format(serie=codigo, de=m0.strftime("%d/%m/%Y"), ate=m1.strftime("%d/%m/%Y")))
+                    except Exception:  # noqa: BLE001
+                        if (hoje - m1).days > 7:
+                            raise
+                        # só o mês atual falhou: os últimos dias vêm do endereço "últimos 20"
+                        dados += [p for p in baixar(ULTIMOS.format(serie=codigo))
+                                  if datetime.strptime(p["data"], "%d/%m/%Y").date() >= m0]
         for p in dados:
             d = datetime.strptime(p["data"], "%d/%m/%Y").date()
             v = float(str(p["valor"]).replace(",", "."))
