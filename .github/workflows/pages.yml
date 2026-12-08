@@ -16,9 +16,10 @@ permissions:
   pages: write
   id-token: write
 
+# uma execução por vez; a próxima espera (não cancela: a primeira montagem do histórico leva ~15 min)
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -47,7 +48,8 @@ jobs:
         timeout-minutes: 12
         run: python3 scripts/ativos.py . || echo "::warning::Não consegui atualizar as cotações agora"
       # Histórico de preços (gráfico de cada ativo): os anos da B3 são baixados uma vez e ficam no cache
-      - uses: actions/cache@v4
+      - id: precos-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/precos-cache
           key: precos-v1-${{ steps.hoje.outputs.dia }}
@@ -55,6 +57,12 @@ jobs:
       - name: Montar o histórico de preços (B3)
         timeout-minutes: 25
         run: python3 scripts/precos.py . --cache ~/precos-cache || echo "::warning::Não consegui atualizar o histórico de preços agora"
+      # guarda logo (e não só no fim do job), para não perder os anos baixados se algo der errado depois
+      - if: steps.precos-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/precos-cache
+          key: precos-v1-${{ steps.hoje.outputs.dia }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
