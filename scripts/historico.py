@@ -22,14 +22,15 @@ import time
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
-UA = {"User-Agent": "Mozilla/5.0 (gastos-app; +https://github.com/felipetajes21-crypto/gastos)", "Accept": "application/json"}
+UA = {"User-Agent": "Mozilla/5.0 (gastos-app; +https://github.com/felipetajes21-crypto/gastos)", "Accept": "application/json",
+      "Cache-Control": "no-cache", "Pragma": "no-cache"}   # sem isso o Banco Central às vezes responde 304 sem conteúdo
 BRT = timezone(timedelta(hours=-3))
 URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{serie}/dados?formato=json&dataInicial={de}&dataFinal={ate}"
 SERIES = {"cdi": 12, "selic": 11}
 ANOS = 5   # do começo de (ano atual − 4) até hoje
 
 
-def baixar(url, tentativas=4):
+def baixar(url, tentativas=5):
     erro = None
     for i in range(tentativas):
         try:
@@ -38,7 +39,8 @@ def baixar(url, tentativas=4):
                 return json.loads(r.read().decode("utf-8"))
         except Exception as e:  # noqa: BLE001
             erro = e
-            time.sleep(3 * (i + 1))
+            time.sleep(5 * (i + 1))
+            url = url.split("&_=")[0] + f"&_={int(time.time())}"   # nova tentativa com endereço diferente (fura cache)
     raise RuntimeError(f"{url}: {erro}")
 
 
