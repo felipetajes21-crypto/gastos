@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""Sondagem (temporária): testa quais fontes gratuitas de cotação e proventos da B3 respondem do GitHub."""
+"""Sondagem (temporária) 2: brapi (lista completa, CORS, proventos sem token), FIIs na B3, ritmo da B3, COTAHIST."""
 import base64
+import collections
 import io
 import json
 import sys
+import time
 import urllib.request
 import zipfile
 from datetime import date, timedelta
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
-      "Accept": "application/json,text/plain,*/*", "Cache-Control": "no-cache"}
+      "Accept": "application/json,text/plain,*/*", "Cache-Control": "no-cache",
+      "Origin": "https://felipetajes21-crypto.github.io", "Referer": "https://felipetajes21-crypto.github.io/"}
 
 
 def get(url, timeout=40):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.read()
+        return r.status, dict(r.headers), r.read()
 
 
-def tenta(nome, url, mostra=600, binario=False):
+def tenta(nome, url, mostra=600, cab=False):
     try:
-        st, corpo = get(url)
+        st, h, corpo = get(url)
         print(f"\n### {nome}: HTTP {st}, {len(corpo)} bytes")
-        if not binario:
+        if cab:
+            print({k: v for k, v in h.items() if k.lower().startswith(("access-control", "cache", "age", "x-"))})
+        if mostra:
             print(corpo[:mostra].decode("utf-8", "replace"))
         return corpo
     except Exception as e:  # noqa: BLE001
@@ -34,38 +39,58 @@ def b64(o):
     return base64.b64encode(json.dumps(o).encode()).decode()
 
 
-tenta("brapi lista (sem token)", "https://brapi.dev/api/quote/list?limit=5")
-tenta("brapi quote PETR4 (sem token)", "https://brapi.dev/api/quote/PETR4?dividends=true")
-tenta("brapi available", "https://brapi.dev/api/available", 300)
-tenta("yahoo chart PETR4 div", "https://query1.finance.yahoo.com/v8/finance/chart/PETR4.SA?range=2y&interval=1mo&events=div%2Csplit", 1500)
-tenta("yahoo chart MXRF11 div", "https://query2.finance.yahoo.com/v8/finance/chart/MXRF11.SA?range=1y&interval=1mo&events=div", 1200)
-tenta("yahoo spark 3", "https://query1.finance.yahoo.com/v7/finance/spark?symbols=PETR4.SA,VALE3.SA,ITUB4.SA&range=1d&interval=1d", 800)
-tenta("yahoo spark 20", "https://query1.finance.yahoo.com/v7/finance/spark?symbols=" + ",".join(f"{t}.SA" for t in "PETR4 VALE3 ITUB4 BBDC4 BBAS3 ABEV3 WEGE3 MGLU3 B3SA3 RENT3 SUZB3 GGBR4 ITSA4 ELET3 PRIO3 RADL3 RAIL3 HAPV3 MXRF11 HGLG11".split()) + "&range=1d&interval=1d", 400)
-tenta("b3 cotacao PETR4", "https://cotacao.b3.com.br/mds/api/v1/instrumentQuotation/PETR4", 800)
-tenta("b3 flutuacao PETR4", "https://cotacao.b3.com.br/mds/api/v1/DailyFluctuationHistory/PETR4", 500)
-tenta("b3 empresas pag1", "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/" + b64({"language": "pt-br", "pageNumber": 1, "pageSize": 20}), 800)
-tenta("b3 proventos PETR", "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/" + b64({"issuingCompany": "PETR", "language": "pt-br"}), 2000)
-tenta("b3 fii lista", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedFundsSIG/" + b64({"language": "pt-br", "typeFund": 7, "pageNumber": 1, "pageSize": 20}), 800)
-tenta("b3 fii proventos MXRF", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedCashDividends/" + b64({"cnpj": "97521225000125", "identifierFund": "MXRF", "language": "pt-br", "pageNumber": 1, "pageSize": 20, "typeFund": 7}), 1200)
-# COTAHIST diário (preço de fechamento de TODOS os ativos)
+c = tenta("brapi lista completa", "https://brapi.dev/api/quote/list", 0, cab=True)
+if c:
+    j = json.loads(c)
+    s = j.get("stocks", [])
+    print("total", len(s), collections.Counter(x.get("type") for x in s))
+    for t in ("MXRF11", "HGLG11", "BOVA11", "AAPL34", "BBDC4", "TAEE11", "KNRI11", "IVVB11"):
+        print(t, [x for x in s if x.get("stock") == t][:1])
+    print([k for k in j.keys()])
+c = tenta("brapi lista pag 2 limit 100", "https://brapi.dev/api/quote/list?page=2&limit=100", 300)
+tenta("brapi BBDC4 dividends sem token", "https://brapi.dev/api/quote/BBDC4?dividends=true", 1500, cab=True)
+tenta("brapi 2 tickers", "https://brapi.dev/api/quote/BBDC4,ITSA4", 300)
+tenta("brapi MXRF11 dividends", "https://brapi.dev/api/quote/MXRF11?dividends=true", 1200)
+
+for nome, url in [
+    ("fii lista sem language", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedFundsSIG/" + b64({"typeFund": 7, "pageNumber": 1, "pageSize": 20})),
+    ("fii detalhe MXRF", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetDetailFundSIG/" + b64({"typeFund": 7, "cnpj": "0", "identifierFund": "MXRF"})),
+    ("fii supplement MXRF", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/" + b64({"cnpj": "97521225000125", "identifierFund": "MXRF", "typeFund": 7})),
+    ("fii supplement MXRF cnpj0", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedSupplementFunds/" + b64({"cnpj": "0", "identifierFund": "MXRF", "typeFund": 7})),
+    ("company supplement MXRF", "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/" + b64({"issuingCompany": "MXRF", "language": "pt-br"})),
+    ("fii eventos MXRF", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListedCashDividends/" + b64({"cnpj": "97521225000125", "identifierFund": "MXRF", "typeFund": 7, "pageNumber": 1, "pageSize": 20})),
+    ("etf lista", "https://sistemaswebb3-listados.b3.com.br/fundsProxy/fundsCall/GetListFundDownload/" + b64({"typeFund": 20, "pageNumber": 1, "pageSize": 20})),
+]:
+    tenta(nome, url, 900)
+
+# ritmo: 25 empresas seguidas
+t0 = time.time(); okn = 0
+for emp in "VALE ITUB BBDC BBAS ABEV WEGE MGLU B3SA RENT SUZB GGBR ITSA ELET PRIO RADL RAIL HAPV TAEE CMIG SANB KLBN EGIE CPLE SBSP VIVT".split():
+    try:
+        st, h, corpo = get("https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/" + b64({"issuingCompany": emp, "language": "pt-br"}))
+        j = json.loads(corpo); okn += 1
+        if emp in ("TAEE", "ITSA"):
+            cd = j[0].get("cashDividends", []); print(emp, len(cd), cd[:2], "stock", j[0].get("stockDividends", [])[:2])
+    except Exception as e:  # noqa: BLE001
+        print(emp, "falhou", e)
+print(f"\n25 empresas: {okn} ok em {time.time() - t0:.1f}s")
+
 for k in range(1, 6):
     d = date.today() - timedelta(days=k)
     if d.weekday() >= 5:
         continue
-    corpo = tenta(f"COTAHIST {d}", f"https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D{d:%d%m%Y}.ZIP", binario=True)
-    if corpo:
-        try:
-            z = zipfile.ZipFile(io.BytesIO(corpo))
-            linhas = z.read(z.namelist()[0]).decode("latin-1").splitlines()
-            print(len(linhas), "linhas")
-            vistos = 0
-            for ln in linhas[1:]:
-                if ln[10:12] == "02" and ln[24:27] in ("010", "020"):
-                    tick = ln[12:24].strip()
-                    if tick in ("PETR4", "MXRF11", "VALE3", "BOVA11", "AAPL34") or vistos < 3:
-                        print(tick, ln[39:49].strip(), ln[27:39].strip(), "esp", ln[49:52], "fech", int(ln[108:121]) / 100)
-                        vistos += 1
-        except Exception as e:  # noqa: BLE001
-            print("zip:", e)
-        break
+    st, h, corpo = get(f"https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D{d:%d%m%Y}.ZIP")
+    z = zipfile.ZipFile(io.BytesIO(corpo))
+    linhas = z.read(z.namelist()[0]).decode("latin-1").splitlines()
+    cont = collections.Counter()
+    ex = {}
+    for ln in linhas[1:-1]:
+        cont[(ln[10:12], ln[24:27])] += 1
+        tick = ln[12:24].strip()
+        if tick in ("PETR4", "MXRF11", "BOVA11", "AAPL34", "TAEE11", "HGLG11", "IVVB11", "KNRI11", "PETR4F"):
+            ex[tick] = (ln[10:12], ln[24:27], ln[27:39].strip(), ln[39:49].strip(), int(ln[108:121]) / 100, ln[230:242])
+    print("\nCOTAHIST", d, "CODBDI/TPMERC:", cont.most_common(25))
+    for k2, v in ex.items():
+        print(k2, v)
+    break
 sys.exit(0)
