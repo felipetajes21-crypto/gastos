@@ -86,6 +86,8 @@ function init() {
   try { if (localStorage.getItem('gastos.ocultarAoAbrir') === '1') { document.body.classList.add('oculto'); localStorage.setItem('gastos.ocultar', '1'); } } catch { /* ok */ }
   $('#ocultarAoAbrir').onchange = e => { try { localStorage.setItem('gastos.ocultarAoAbrir', e.target.checked ? '1' : '0'); } catch { /* ok */ } };
   $('#orcGeralBtn').onclick = openOrcamento;
+  $('#contaAjustes').onclick = openConta;
+  $('#novaCarteira').onclick = () => openCarteira();
   $('#retroBtn').onclick = openRetro;
   $('#maisFiltros').onclick = openFiltros;
   $('#exportFiltro').onclick = () => exportCSV(ui.listaAtual || [], `extrato-filtrado-${isoDate(new Date())}.csv`);
@@ -196,6 +198,7 @@ function init() {
   const pre = params.get('add') || params.get('text');
   ui.compraId = params.get('compra');
   runRecurring();
+  if (temCarteira() && sincronizarProventos()) save();   // proventos pagos desde a última vez (com os dados guardados)
   render();
   moverIndicador();
   loadRates(true);

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sondagem (temporária) 3: roda o robô de ativos de verdade e mostra o resultado."""
+"""Sondagem (temporária) 4: roda o robô de ativos de verdade e mostra o resultado."""
 import gzip, json, os, subprocess, sys, urllib.request
 os.makedirs("/tmp/s", exist_ok=True)
-subprocess.run([sys.executable, "scripts/ativos.py", "/tmp/s"], check=False)
+import time; t0 = time.time(); subprocess.run([sys.executable, "scripts/ativos.py", "/tmp/s"], check=False); print("TEMPO", round(time.time() - t0), "s")
 a = json.load(open("/tmp/s/ativos.json", encoding="utf-8"))
 raw = open("/tmp/s/ativos.json", "rb").read()
 print("ativos.json", len(raw), "bytes, gzip", len(gzip.compress(raw)), "fechamento", a["fechamento"], "aoVivo", a["aoVivo"])

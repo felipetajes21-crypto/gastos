@@ -43,6 +43,7 @@ async function loadRates(forcar = false) {
     }
   } catch { /* offline ou demorou: fica com a última taxa guardada */ }
   taxas.buscando = false;
+  if (typeof atualizarCarteira === 'function') atualizarCarteira(forcar);
   taxas.falhou = !ok || (typeof navigator !== 'undefined' && navigator.onLine === false);
   taxas.voltouInternet = false;
   marcarTaxas();
@@ -361,6 +362,11 @@ function investPositions() {
   const out = [];
   for (const c of sortedCats('invest')) {
     const items = all.filter(g => g.cat === c.id);
+    if (c.carteira) {
+      const cp = posicaoCarteira(c.id);
+      out.push({ c, aportado: Math.round(cp.custo * 100) / 100, atual: cp.valor != null ? Math.round(cp.valor * 100) / 100 : null, saldo: null, n: items.length, titulos: null, estimado: cp.valor != null, liquido: null, rend: null, impostos: null, carteira: cp });
+      continue;
+    }
     const saldo = state.saldos && state.saldos[c.id];
     if (!items.length && !saldo && !c.caixinha && !c.reserva) continue;
     const aportado = sumSigned(items);
@@ -437,6 +443,12 @@ function renderInvest() {
       return `<li><span>${escapeHtml(h.nome.replace(/^Tesouro /, ''))}<small>${linha1}</small><small>${linha2}</small>${falta}</span><b class="num">${money(holdingValue(h))}</b></li>`;
     }).join('')}</ul>${p.estimado && r != null && r < 0 && Math.abs(r) <= p.aportado * 0.03 ? '<p class="muted small" style="margin:6px 0 0">Logo depois de comprar o valor fica um pouco abaixo: o Tesouro paga um pouco menos na venda do que cobra na compra. Com o tempo, os juros cobrem essa diferença.</p>' : ''}${p.titulos.some(h => h.estimado != null && h.taxa != null) ? '<p class="muted small" style="margin:6px 0 0">Valor se vendesse hoje (usa a taxa <b>para vender</b>, que é um pouco maior que a de compra). Quando a taxa de hoje está <b>abaixo</b> da que você pegou, o título valoriza; <b>acima</b>, desvaloriza — mas no vencimento você recebe a taxa combinada.</p>' : ''}` : '';
     const obj = +p.c.objetivo > 0 ? tem / p.c.objetivo : null;
+    if (p.carteira) {
+      const cp = p.carteira, rr = cp.resultado;
+      return `<div class="pos carteira ${tem || cp.abertas.length ? '' : 'zero'}" data-id="${p.c.id}">
+      <button type="button" class="pos-top" aria-expanded="false">${badge(p.c)}<span class="pos-name">${escapeHtml(p.c.nome)}<small>${rr != null && cp.custo > 0 ? `<span class="${rr >= 0 ? 'delta-down' : 'delta-up'} sensivel">${rr >= 0 ? '+' : '−'}${money(Math.abs(rr))}</span> · ${pctTxt(rr / cp.custo * 100)} · ` : ''}${cp.abertas.length} ativo${cp.abertas.length === 1 ? '' : 's'}${cp.recebido > 0 ? ` · <span class="sensivel">${money(cp.recebido)}</span> em proventos` : ''}</small></span><span class="pos-val num">${moneyHtml(Math.max(0, p.atual ?? p.aportado), { compacto: true })}</span><span class="pos-seta">${ic('baixo', 'ic-sm')}</span></button>
+      <div class="pos-det">${carteiraHtml(p)}</div></div>`;
+    }
     return `<div class="pos ${tem ? '' : 'zero'}" data-id="${p.c.id}">
       <button type="button" class="pos-top" aria-expanded="false">${badge(p.c)}<span class="pos-name">${escapeHtml(p.c.nome)}${p.c.reserva ? '<small class="tag-reserva">para pagar a fatura · não conta como investimento</small>' : ''}<small>${r != null ? `<span class="${r >= 0 ? 'delta-down' : 'delta-up'} sensivel">${r >= 0 ? '+' : '−'}${money(Math.abs(r))}</span> · ` : ''}${obj != null ? `<span class="sensivel">meta ${money(p.c.objetivo)}</span>` : p.rend && p.rend.ind !== 'nenhum' ? escapeHtml(rendTexto(p.rend, false)) : p.titulos ? `${p.titulos.length} título${p.titulos.length > 1 ? 's' : ''}` : 'toque para ver'}</small></span><span class="pos-val num ${p.estimado ? 'dep-taxa' : ''}">${tem ? moneyHtml(tem, { compacto: true }) : (p.c.caixinha || p.c.reserva) && !p.n ? moneyHtml(0, { compacto: true }) : 'zerado'}</span>${obj != null ? anel(obj) : `<span class="pos-seta">${ic('baixo', 'ic-sm')}</span>`}</button>
       <div class="pos-det">${obj != null ? `<p class="small pos-resumo"><b class="sensivel">${money(tem)}</b> de <span class="sensivel">${money(p.c.objetivo)}</span> · faltam <span class="sensivel">${money(Math.max(0, p.c.objetivo - tem))}</span></p>` : ''}<p class="muted small pos-resumo">${det.join(' · ')}</p>${rendLine}${subs}
@@ -457,6 +469,7 @@ function renderInvest() {
       $('.pos-top', el).setAttribute('aria-expanded', String(aberto));
       ui.posAberta = ui.posAberta || {}; ui.posAberta[id] = aberto;
     };
+    if (el.classList.contains('carteira')) { bindCarteira(el, id); return; }
     $('[data-act=add]', el).onclick = () => openMove(id, false);
     $('[data-act=take]', el).onclick = () => openMove(id, true);
     $('[data-act=saldo]', el).onclick = () => openSaldo(id);
@@ -532,7 +545,7 @@ function openCaixinha(id) {
 // Mover dinheiro de uma caixinha/investimento para outra (não conta como investir nem tirar)
 function openMover(deId) {
   const de = catById(deId), tem = saldoDe(deId);
-  const destinos = sortedCats('invest').filter(c => c.id !== deId && !isTesouroCat(c.id));
+  const destinos = sortedCats('invest').filter(c => c.id !== deId && !isTesouroCat(c.id) && !c.carteira);
   openSheet(`<h3>${ic('mover')}Mover dinheiro</h3>
     <p class="muted small">De <b>${de.emoji} ${escapeHtml(de.nome)}</b> (tem ${money(tem)}). Não conta como investir nem como tirar: o dinheiro só muda de lugar.</p>
     <div class="field"><label>Para</label><select name="para">${destinos.map(c => `<option value="${c.id}">${c.emoji} ${escapeHtml(c.nome)}</option>`).join('')}</select></div>
@@ -628,7 +641,7 @@ function openPagarFatura(f) {
       if (v == null) { toast('Valor inválido'); return false; }
       const hoje = isoDate(new Date());
       state.cartao.pagas = state.cartao.pagas || {};
-      state.cartao.pagas[f.fim] = { valor: v, data: hoje };
+      state.cartao.pagas[f.fim] = { valor: v, data: hoje, ts: Date.now() };
       let g = null;
       if (fd.get('tirar') && guardado > 0) g = lancarInterno({ desc: `Pagamento da fatura de ${MONTHS[+f.key.slice(5) - 1]}`, valor: Math.min(v, guardado), data: hoje, cat: reserva, resgate: true });
       save(); render();
@@ -775,7 +788,7 @@ function openMove(catId, resgate, tituloSel) {
       + (antigos.length ? `<optgroup label="Não estão mais à venda (compras antigas)">${antigos.map(t => `<option value="${escapeHtml(t.nome)}" ${t.nome === tituloSel ? 'selected' : ''}>${escapeHtml(t.nome.replace(/^Tesouro /, ''))}</option>`).join('')}</optgroup>` : '')
       + `<option value="__outro">Outro título (digitar)</option>`;
   };
-  const options = resgate ? sortedCats('invest').filter(c => has(c.id) > 0) : sortedCats('invest');
+  const options = (resgate ? sortedCats('invest').filter(c => has(c.id) > 0) : sortedCats('invest')).filter(c => !c.carteira);
   if (!options.length) { toast('Você ainda não tem nada investido para tirar'); return; }
   const sel = catId && options.some(c => c.id === catId) ? catId : options[0].id;
   openSheet(`<h3>${resgate ? ic('menos') + 'Tirar do investimento' : ic('mais') + 'Colocar no investimento'}</h3>

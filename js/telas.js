@@ -261,15 +261,18 @@ function renderHome() {
 
   // 3 mini-cards: entrou · gastou · sobrou (ou investiu)
   const bal = balanceOf(ui.month);
+  const cm = contaDoMes(ui.month);
   const minis = [
     ['entrou', 'entrada', 'Entrou', bal.entrou, bal.entrou ? `${ofType(ui.month, 'entrada').length} entrada${ofType(ui.month, 'entrada').length === 1 ? '' : 's'}` : 'nada ainda', 'entrada'],
     ['gastou', 'saida', 'Gastou', bal.gastou, `${s.items.length} gasto${s.items.length === 1 ? '' : 's'}`, 'gasto'],
-    bal.entrou > 0
+    contaAtiva() && !cm.futuro
+      ? [cm.fim >= 0 ? 'conta' : 'conta faltou', 'carteira', cm.atual ? 'Na conta' : 'Ficou na conta', cm.fim, `${bal.sobrou >= 0 ? 'sobrou' : 'faltou'} ${moneyShort(Math.abs(bal.sobrou))} no mês`, 'conta']
+      : bal.entrou > 0
       ? [bal.sobrou >= 0 ? 'sobrou' : 'faltou', bal.sobrou >= 0 ? 'ok' : 'alerta', bal.sobrou >= 0 ? 'Sobrou' : 'Faltou', Math.abs(bal.sobrou), bal.investiu > 0 ? `investiu ${moneyShort(bal.investiu)}` : 'nada investido', '']
       : ['investiu', 'investir', 'Investiu', Math.max(0, bal.investiu), 'no mês', 'invest'],
   ];
-  $('#stats').innerHTML = minis.map(([cls, i, k, v, sub, tipo]) => `<button type="button" class="mini ${cls}" ${tipo ? `data-tipo="${tipo}"` : 'data-goto-mini="analysis"'} aria-label="${k}: ${money(v)}"><div class="k"><i>${ic(i)}</i>${k}</div><div class="v">${moneyHtml(v, { compacto: true, semCentavos: v >= 1000 })}</div><div class="sub">${escapeHtml(sub)}</div></button>`).join('');
-  $$('#stats .mini').forEach(b => b.onclick = () => { ui.cat = ''; ui.search = ''; if (b.dataset.tipo) { ui.tipoFiltro = b.dataset.tipo; go('list'); } else go('analysis'); });
+  $('#stats').innerHTML = minis.map(([cls, i, k, v, sub, tipo]) => `<button type="button" class="mini ${cls}" ${tipo ? `data-tipo="${tipo}"` : 'data-goto-mini="analysis"'} aria-label="${k}: ${money(v)}"><div class="k"><i>${ic(i)}</i>${k}</div><div class="v">${moneyHtml(v, { compacto: true, semCentavos: Math.abs(v) >= 1000 })}</div><div class="sub">${escapeHtml(sub)}</div></button>`).join('');
+  $$('#stats .mini').forEach(b => b.onclick = () => { ui.cat = ''; ui.search = ''; if (b.dataset.tipo === 'conta') go('analysis'); else if (b.dataset.tipo) { ui.tipoFiltro = b.dataset.tipo; go('list'); } else go('analysis'); });
 
   $('#homeCats').innerHTML = s.items.length ? catPizza(s.items, s.total) : vazio('pizza', 'Seus gastos por categoria aparecem aqui.');
   bindCatBars($('#homeCats'));
@@ -294,9 +297,17 @@ function renderBalance(key, el) {
   const b = balanceOf(key);
   const inv = investedTotal();
   const invLine = inv > 0 ? `<button type="button" class="inv-link" onclick="go('invest')"><span>Você tem <b>${moneyHtml(inv, { compacto: true })}</b> investido</span>${ic('dir', 'ic-sm')}</button>` : '';
-  const titulo = `<h2>${ic('carteira')}Balanço do mês</h2>`;
+  const titulo = `<div class="card-head"><h2>${ic('carteira')}Balanço do mês</h2><button type="button" class="link" id="contaBtnBal">${contaAtiva() ? 'ajustar saldo' : 'saldo em conta'}</button></div>`;
+  const cm = contaDoMes(key);
+  const contaHtml = cm && !cm.futuro ? `<div class="conta-box">
+      <div class="bal-row"><span>Começou o mês com</span><span class="num">${moneyHtml(cm.ini, { compacto: true })}</span></div>
+      <div class="bal-row conta-fim"><span>${cm.atual ? 'Na conta agora' : 'Ficou na conta'}</span><span class="num ${cm.fim >= 0 ? 'in' : 'out'}">${moneyHtml(cm.fim, { compacto: true })}</span></div>
+      <p class="muted small" style="margin:6px 0 0">${cm.atual ? 'O que sobrar (ou faltar) neste mês fica na conta e o próximo mês começa com ele.' : 'O mês seguinte começou com esse valor.'}</p></div>`
+    : !contaAtiva() ? `<button type="button" class="inv-link" id="contaConvite"><span>${ic('carteira', 'ic-sm')} Informe quanto tem na conta para o que sobra passar para o próximo mês</span>${ic('dir', 'ic-sm')}</button>` : '';
+  const ligar = () => { const a = el.querySelector('#contaBtnBal'), c = el.querySelector('#contaConvite'); if (a) a.onclick = openConta; if (c) c.onclick = openConta; };
   if (!b.entrou && !b.investiu) {
-    el.innerHTML = `${titulo}<p class="muted small">Anote também o que <b>entra</b> e o que você <b>investe</b> para ver quanto sobra. Ex.: <b>recebi mesada 300</b>, <b>salário 1500</b>, <b>guardei 100 na caixinha</b>.</p>${invLine}`;
+    el.innerHTML = `${titulo}<p class="muted small">Anote também o que <b>entra</b> e o que você <b>investe</b> para ver quanto sobra. Ex.: <b>recebi mesada 300</b>, <b>salário 1500</b>, <b>guardei 100 na caixinha</b>.</p>${contaHtml}${invLine}`;
+    ligar();
     return;
   }
   const base = Math.max(b.entrou, b.gastou + Math.max(0, b.investiu), 1);
@@ -311,7 +322,8 @@ function renderBalance(key, el) {
     ${row('g', 'Gastou', moneyHtml(-b.gastou, { compacto: true }))}
     ${row('i', b.investiu < 0 ? 'Resgatou' : 'Investiu', moneyHtml(-b.investiu, { mais: true, compacto: true }))}
     ${b.entrou ? `<div class="bal-total">${row('', b.sobrou >= 0 ? 'Sobrou' : 'Faltou', moneyHtml(Math.abs(b.sobrou), { compacto: true }), b.sobrou >= 0 ? 'in' : 'out')}</div>` : `<p class="muted small" style="margin:8px 0 0">Anote o que entra (ex.: <b>recebi mesada 300</b>) para ver quanto sobra.</p>`}
-    ${rate !== null ? `<p class="muted small" style="margin:10px 0 0">${b.sobrou < 0 ? 'Saiu mais do que entrou neste mês.' : rate > 0 ? `Você investiu <b>${rate}%</b> do que entrou.` : 'Nada investido ainda neste mês.'}</p>` : ''}${invLine}`;
+    ${rate !== null ? `<p class="muted small" style="margin:10px 0 0">${b.sobrou < 0 ? 'Saiu mais do que entrou neste mês.' : rate > 0 ? `Você investiu <b>${rate}%</b> do que entrou.` : 'Nada investido ainda neste mês.'}</p>` : ''}${contaHtml}${invLine}`;
+  ligar();
 }
 
 function catBars(cats, total, withBudget, cores) {
@@ -393,9 +405,11 @@ function apagarLancamento(id) {
   const g = state.gastos.find(x => x.id === id);
   if (!g) return;
   state.gastos = state.gastos.filter(x => x !== g);
+  ignorarProvento(g);
+  if (g.ativo) sincronizarProventos();
   save(); render();
   if (navigator.vibrate) navigator.vibrate(10);
-  toast(`“${g.desc}” apagado`, 'desfazer', () => { state.gastos.push(g); save(); render(); }, 'lixo');
+  toast(`“${g.desc}” apagado`, 'desfazer', () => { ignorarProvento(g, false); state.gastos.push(g); if (g.ativo) sincronizarProventos(); save(); render(); }, 'lixo');
 }
 
 // formas de pagamento no filtro do Extrato (valor "m:pix", "m:credito"… e "m:" = não informado)

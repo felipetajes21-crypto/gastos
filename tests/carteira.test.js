@@ -1,0 +1,167 @@
+// Carteira de ações e saldo em conta.
+// 1) roda o robô (scripts/ativos.py --teste) com arquivos no formato real da B3/brapi;
+// 2) confere no app: preço médio, valor de hoje, proventos pela "data com", entradas automáticas e o saldo em conta.
+// Rodar: node tests/carteira.test.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const carregar = require('./carregar');
+
+let ok = 0, falhas = 0;
+const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; console.log(`✗ ${nome} ${extra}`); } };
+const perto = (a, b, tol = 0.006) => a != null && b != null && Math.abs(a - b) <= tol;
+
+const SAIDA = path.join(__dirname, 'saida', 'ativos');
+const FIX = path.join(SAIDA, 'fontes');
+fs.rmSync(SAIDA, { recursive: true, force: true });
+fs.mkdirSync(FIX, { recursive: true });
+const pad = n => String(n).padStart(2, '0');
+const hoje = new Date();
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const br = s => s.split('-').reverse().join('/');
+const diasAtras = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - n));
+const diasFrente = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n));
+
+// ── arquivos falsos no formato das fontes
+// COTAHIST: linhas de largura fixa (245 colunas)
+const linha = (bdi, tick, nome, esp, preco, isin) => {
+  let l = `01${iso(hoje).replace(/-/g, '')}${bdi}${tick.padEnd(12)}010${nome.padEnd(12)}${esp.padEnd(10)}${''.padEnd(3)}${'R$'.padEnd(4)}`;
+  l += '0'.repeat(13 * 4) + String(Math.round(preco * 100)).padStart(13, '0');
+  l = l.padEnd(230, '0') + isin + '100';
+  return l;
+};
+const ativosB3 = [
+  ['02', 'PETR4', 'PETROBRAS', 'PN      N2', 42.18, 'BRPETRACNPR6'],
+  ['02', 'PETR3', 'PETROBRAS', 'ON      N2', 44.10, 'BRPETRACNOR9'],
+  ['12', 'MXRF11', 'FII MAXI REN', 'CI  ER', 8.75, 'BRMXRFCTF008'],
+  ['14', 'BOVA11', 'ISHARES BOVA', 'CI', 166.36, 'BRBOVACTF003'],
+  ['34', 'AAPL34', 'APPLE', 'DRN', 98.98, 'BRAAPLBDR004'],
+  ['02', 'TAEE3', 'TAESA', 'ON      N2', 13.0, 'BRTAEEACNOR9'],
+  ['02', 'TAEE4', 'TAESA', 'PN      N2', 12.9, 'BRTAEEACNPR6'],
+  ['02', 'TAEE11', 'TAESA', 'UNT     N2', 38.89, 'BRTAEECDAM10'],
+];
+const cab = '00COTAHIST.2026BOVESPA ' + iso(hoje).replace(/-/g, '');
+fs.writeFileSync(path.join(FIX, `COTAHIST_D${pad(hoje.getDate())}${pad(hoje.getMonth() + 1)}${hoje.getFullYear()}.TXT`), [cab, ...ativosB3.map(a => linha(...a)), '99COTAHIST'].join('\n'), 'latin1');
+fs.writeFileSync(path.join(FIX, 'hoje.txt'), iso(hoje));
+// brapi: preço do pregão (PETR4 caiu hoje) e nomes completos
+fs.writeFileSync(path.join(FIX, 'brapi.json'), JSON.stringify({ stocks: [
+  { stock: 'PETR4', name: 'PETROBRAS PN', close: 40.62, change: -3.7, type: 'stock', subType: 'stock' },
+  { stock: 'MXRF11', name: 'MAXI RENDA FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII - RESPONSABILIDADE LIMITADA', close: 8.72, change: -0.34, type: 'fund', subType: 'fii' },
+  { stock: 'BOVA11', name: 'ISHARES IBOVESPA CLASSE DE ÍNDICE - RESPONSABILIDADE LIMITADA', close: 165.01, change: -0.81, type: 'fund', subType: 'etf' },
+] }));
+// B3: proventos por empresa (datas relativas a hoje para o teste valer em qualquer dia)
+const D1 = diasAtras(40), P1 = diasAtras(20);     // dividendo já pago
+const D2 = diasAtras(10), P2 = diasFrente(15);    // JCP anunciado, ainda não pago
+const D0 = diasAtras(200), P0 = diasAtras(180);   // antes da compra: não conta
+fs.writeFileSync(path.join(FIX, 'empresa-PETR.json'), JSON.stringify([{ code: 'PETR', cashDividends: [
+  { isinCode: 'BRPETRACNPR6', label: 'DIVIDENDO', rate: '1,21035949000', lastDatePrior: br(D1), paymentDate: br(P1) },
+  { isinCode: 'BRPETRACNOR9', label: 'DIVIDENDO', rate: '1,21035949000', lastDatePrior: br(D1), paymentDate: br(P1) },
+  { isinCode: 'BRPETRACNPR6', label: 'JRS CAP PROPRIO', rate: '0,50000000000', lastDatePrior: br(D2), paymentDate: br(P2) },
+  { isinCode: 'BRPETRACNPR6', label: 'DIVIDENDO', rate: '2,00000000000', lastDatePrior: br(D0), paymentDate: br(P0) },
+], stockDividends: [] }]));
+fs.writeFileSync(path.join(FIX, 'empresa-MXRF.json'), JSON.stringify([{ code: 'MXRF', cashDividends: [
+  { isinCode: 'BRMXRFCTF008', label: 'RENDIMENTO', rate: '0,09500000000', lastDatePrior: br(diasAtras(38)), paymentDate: br(diasAtras(25)) },
+  { isinCode: 'BRMXRFCTF008', label: 'RENDIMENTO', rate: '0,10000000000', lastDatePrior: br(diasAtras(8)), paymentDate: br(diasAtras(1)) },
+], stockDividends: [] }]));
+fs.writeFileSync(path.join(FIX, 'empresa-TAEE.json'), JSON.stringify([{ code: 'TAEE', cashDividends: [
+  { isinCode: 'BRTAEEACNOR9', label: 'DIVIDENDO', rate: '0,35000000000', lastDatePrior: br(D1), paymentDate: br(P1) },
+  { isinCode: 'BRTAEEACNPR6', label: 'DIVIDENDO', rate: '0,35000000000', lastDatePrior: br(D1), paymentDate: br(P1) },
+], stockDividends: [{ isinCode: 'BRTAEEACNOR9', label: 'DESDOBRAMENTO', factor: '200,00000000000', lastDatePrior: br(diasAtras(5)) }] }]));
+
+execFileSync('python3', [path.join(__dirname, '..', 'scripts', 'ativos.py'), SAIDA, '--teste', FIX], { stdio: 'pipe' });
+const ativosJson = fs.readFileSync(path.join(SAIDA, 'ativos.json'), 'utf8');
+const A = JSON.parse(ativosJson);
+conferir('robô: lista todos os ativos à vista', Object.keys(A.a).length === ativosB3.length, Object.keys(A.a).join(','));
+conferir('robô: preço do pregão (brapi) quando tem', A.a.PETR4[2] === 40.62 && A.a.PETR4[3] === -3.7 && A.aoVivo === true);
+conferir('robô: fechamento da B3 quando a brapi não tem', A.a.AAPL34[2] === 98.98 && A.a.AAPL34[1] === 'bdr' && A.a.AAPL34[3] === null);
+conferir('robô: tipos (FII, ETF, ação)', A.a.MXRF11[1] === 'fii' && A.a.BOVA11[1] === 'etf' && A.a.PETR4[1] === 'acao', JSON.stringify([A.a.MXRF11, A.a.BOVA11]));
+conferir('robô: nome limpo', A.a.MXRF11[0] === 'MAXI RENDA', A.a.MXRF11[0]);
+const prov = t => JSON.parse(fs.readFileSync(path.join(SAIDA, 'proventos', `${t}.json`), 'utf8'));
+conferir('robô: proventos pelo ISIN certo (PN ≠ ON)', prov('PETR4').e.length === 3 && prov('PETR3').e.length === 1, JSON.stringify(prov('PETR4').e));
+conferir('robô: JCP marcado como J', prov('PETR4').e.some(e => e[3] === 'J' && e[2] === 0.5));
+conferir('robô: unit soma ON + 2 PN', perto(prov('TAEE11').e[0][2], 0.35 * 3, 1e-9), JSON.stringify(prov('TAEE11').e));
+conferir('robô: desdobramento guardado', prov('TAEE3').s.length === 1 && prov('TAEE3').s[0][1] === 'S');
+conferir('robô: ativo sem provento não gera arquivo', !fs.existsSync(path.join(SAIDA, 'proventos', 'BOVA11.json')));
+
+// ── App
+const PROVS = { PETR4: { ...prov('PETR4'), ts: Date.now() }, MXRF11: { ...prov('MXRF11'), ts: Date.now() } };
+const extra = { 'gastos.ativos': ativosJson, 'gastos.proventos': JSON.stringify(PROVS) };
+const base = carregar();
+const st = base.freshState();
+st.categorias.push({ id: 'cart-1', tipo: 'invest', carteira: true, nome: 'Minha carteira', emoji: '📈', palavras: [] });
+let n = 0;
+const op = (t, q, p, data, venda = false) => ({ id: 'op' + (++n), desc: `${venda ? 'Venda' : 'Compra'} ${t}`, valor: Math.round(q * p * 100) / 100, data, cat: 'cart-1', metodo: '', criado: n, ativo: { t, q, p }, ...(venda ? { resgate: true } : {}) });
+st.gastos = [
+  op('PETR4', 100, 30, diasAtras(90)),
+  op('PETR4', 100, 40, diasAtras(60)),
+  op('PETR4', 50, 45, diasAtras(15), true),      // vende 50 depois da data com do dividendo e antes da do JCP
+  op('MXRF11', 200, 9.5, diasAtras(30)),          // compra depois da data com do 1º rendimento
+  { id: 'sal', desc: 'Salário', valor: 3000, data: diasAtras(12), cat: 'salario', metodo: 'pix', criado: 100 },
+  { id: 'mer', desc: 'Mercado', valor: 200, data: diasAtras(3), cat: 'mercado', metodo: 'debito', criado: 101 },
+];
+const app = carregar(st, undefined, extra);
+const cp = app.posicaoCarteira('cart-1');
+const petr = cp.lista.find(a => a.t === 'PETR4'), mxrf = cp.lista.find(a => a.t === 'MXRF11');
+conferir('preço médio: (100×30 + 100×40) / 200 = 35', perto(petr.pm, 35));
+conferir('venda tira pelo preço médio: sobram 150 a PM 35', petr.q === 150 && perto(petr.custo, 5250));
+conferir('lucro na venda: 50 × (45 − 35) = 500', perto(petr.realizado, 500));
+conferir('valor de hoje = quantidade × cotação', perto(petr.valor, 150 * 40.62) && perto(mxrf.valor, 200 * 8.72));
+conferir('resultado da carteira', perto(cp.resultado, 150 * 40.62 + 200 * 8.72 - 5250 - 1900), `${cp.resultado}`);
+// proventos: dividendo com 200 ações na data com; JCP (com 150 ações) ainda a receber, com 15% de IR
+const pPetr = petr.provs;
+conferir('dividendo pela quantidade na data com (200 × 1,21)', pPetr.some(x => x.tipo === 'D' && x.pago && perto(x.valor, Math.round(200 * 1.21035949 * 100) / 100)), JSON.stringify(pPetr));
+conferir('provento de antes da compra não conta', !pPetr.some(x => x.dataCom === D0));
+conferir('JCP a receber com 150 ações e 15% de IR', pPetr.some(x => x.tipo === 'J' && !x.pago && perto(x.valor, Math.round(150 * 0.5 * 0.85 * 100) / 100)));
+conferir('FII: só o rendimento depois da compra', mxrf.provs.length === 1 && perto(mxrf.provs[0].valor, 20) && mxrf.provs[0].pago, JSON.stringify(mxrf.provs));
+conferir('total recebido e a receber', perto(cp.recebido, Math.round(200 * 1.21035949 * 100) / 100 + 20) && perto(cp.aReceber, 63.75));
+
+// entradas automáticas
+const s0 = app.__estado();
+conferir('sincroniza: cria as entradas dos proventos pagos', app.sincronizarProventos() === true);
+const autos = () => app.__estado().gastos.filter(g => g.auto === 'provento');
+conferir('2 entradas (dividendo PETR4 e rendimento MXRF11) na data do pagamento', autos().length === 2 && autos().every(g => g.cat === 'proventos' && app.tipoOf(g) === 'entrada') && autos().some(g => g.data === P1 && g.desc === 'Dividendos PETR4'), JSON.stringify(autos()));
+conferir('sincronizar de novo não duplica', app.sincronizarProventos() === false && autos().length === 2);
+conferir('categoria Proventos criada', app.catById('proventos').tipo === 'entrada');
+// apagar a compra de MXRF11 tira o rendimento (que não foi editado)
+s0.gastos = s0.gastos.filter(g => !(g.ativo && g.ativo.t === 'MXRF11'));
+app.sincronizarProventos();
+conferir('apagou a compra: o rendimento automático sai', autos().length === 1);
+// apagar um provento à mão: não volta mais
+const dv = autos()[0];
+s0.gastos = s0.gastos.filter(g => g !== dv); app.ignorarProvento(dv);
+conferir('provento apagado não volta sozinho', app.sincronizarProventos() === false && autos().length === 0);
+app.ignorarProvento(dv, false);
+app.sincronizarProventos();
+conferir('desfazer traz de volta', autos().length === 1);
+
+// ── Saldo em conta
+// informado há 20 dias (antes do salário); compras de ações saem, venda e proventos voltam
+s0.conta = { valor: 1000, data: diasAtras(20), ts: 50 };
+const esperado = 1000 + 3000 - 200 + 50 * 45 /* venda */ + Math.round(200 * 1.21035949 * 100) / 100 /* dividendo pago há 20 dias */;
+const temAgora = app.saldoContaEm(iso(hoje));
+// o dividendo foi pago exatamente no dia do saldo informado, mas anotado depois (criado agora): entra
+conferir('saldo de hoje = informado + entradas − gastos + venda + proventos', perto(temAgora, esperado), `${temAgora} vs ${esperado}`);
+const antes = app.saldoContaEm(diasAtras(25));
+conferir('saldo de antes (para trás pela data)', perto(antes, 1000 - 50 * 45 * 0 - Math.round(200 * 1.21035949 * 100) / 100 * 0 + 0), `${antes}`);
+// crédito com cartão configurado só sai na fatura paga
+s0.cartao = { nome: 'Cartão', fecha: 25, vence: 5, pagas: {} };
+s0.gastos.push({ id: 'cred', desc: 'Tênis', valor: 300, data: diasAtras(2), cat: 'compras', metodo: 'credito', criado: 200 });
+conferir('compra no crédito não sai da conta na hora', perto(app.saldoContaEm(iso(hoje)), esperado));
+s0.cartao.pagas['x'] = { valor: 300, data: iso(hoje), ts: Date.now() };
+conferir('fatura paga sai da conta', perto(app.saldoContaEm(iso(hoje)), esperado - 300));
+// sem cartão: crédito sai na hora
+delete s0.cartao;
+conferir('sem cartão configurado, o crédito sai na hora', perto(app.saldoContaEm(iso(hoje)), esperado - 300));
+// o mês seguinte começa com o que sobrou
+const mk = app.monthKey(hoje);
+const cm = app.contaDoMes(mk);
+conferir('mês atual: fim = saldo de hoje', perto(cm.fim, app.saldoContaEm(iso(hoje))) && cm.atual);
+const ultimoDiaAnt = iso(new Date(hoje.getFullYear(), hoje.getMonth(), 0));
+conferir('mês começa com o saldo do fim do mês anterior', perto(cm.ini, app.saldoContaEm(ultimoDiaAnt)));
+// carteira no total investido
+const pos = app.investPositions().find(p => p.c.id === 'cart-1');
+conferir('carteira aparece em Meus investimentos com o valor das cotações', pos && pos.carteira && perto(pos.atual, Math.round(150 * 40.62 * 100) / 100), JSON.stringify(pos && { atual: pos.atual, aportado: pos.aportado }));
+
+console.log(`\ncarteira: ${ok} ok, ${falhas} falha(s)`);
+process.exitCode = falhas ? 1 : 0;

@@ -25,6 +25,7 @@ import sys
 import time
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
@@ -68,8 +69,14 @@ def num(s):
 
 
 def limpar_nome(n):
-    n = re.sub(r"\s*-?\s*(RESPONSABILIDADE LIMITADA|FUNDO DE INVESTIMENTO IMOBILI[AÁ]RIO|FII|CLASSE DE [IÍ]NDICE.*|S\.?/?A\.?|EM COTAS.*)\s*$", "", n.strip(), flags=re.I)
-    n = re.sub(r"\s+-\s*$", "", n).strip(" -")
+    # tira os sufixos jurídicos ("... FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII - RESPONSABILIDADE LIMITADA")
+    suf = re.compile(r"[\s-]*(RESPONSABILIDADE LIMITADA|FUNDO DE INVESTIMENTO IMOBILI[AÁ]RIO|FUNDO DE [IÍ]NDICE|FII|CLASSE DE [IÍ]NDICE.*|S\.?/?A\.?|EM COTAS.*)[\s-]*$", re.I)
+    n = n.strip()
+    while True:
+        m = suf.sub("", n).strip(" -")
+        if m == n or not m:
+            break
+        n = m
     return n[:48].strip()
 
 
@@ -107,7 +114,7 @@ class Fontes:
         if self.teste:
             f = os.path.join(self.teste, f"empresa-{codigo}.json")
             return json.load(open(f, encoding="utf-8")) if os.path.exists(f) else None
-        corpo = baixar(B3_EMPRESA.format(base64.b64encode(json.dumps({"issuingCompany": codigo, "language": "pt-br"}).encode()).decode()), tentativas=2, timeout=30)
+        corpo = baixar(B3_EMPRESA.format(base64.b64encode(json.dumps({"issuingCompany": codigo, "language": "pt-br"}).encode()).decode()), tentativas=2, timeout=20)
         return json.loads(corpo) if corpo.strip() else None
 
 
@@ -162,13 +169,19 @@ def proventos(f, ativos, pasta, hoje):
     codigos = sorted({t[:4] for t in ativos})
     os.makedirs(pasta, exist_ok=True)
     feitos = falhas = 0
-    for i, cod in enumerate(codigos):
+    # várias empresas ao mesmo tempo (uma por vez levaria uns 15 minutos)
+    def pega(cod):
         try:
-            j = f.empresa(cod)
+            return cod, f.empresa(cod), None
         except Exception as e:  # noqa: BLE001
+            return cod, None, e
+    with ThreadPoolExecutor(max_workers=1 if f.teste else 8) as ex:
+        respostas = list(ex.map(pega, codigos))
+    for i, (cod, j, erro) in enumerate(respostas):
+        if erro:
             falhas += 1
             if falhas <= 5:
-                print(f"  {cod}: {e}", file=sys.stderr)
+                print(f"  {cod}: {erro}", file=sys.stderr)
             continue
         if not j:
             continue
@@ -207,10 +220,6 @@ def proventos(f, ativos, pasta, hoje):
             with open(os.path.join(pasta, f"{t}.json"), "w", encoding="utf-8") as fp:
                 json.dump({"t": t, "e": sorted(set(ev), reverse=True), "s": sorted(set(st), reverse=True)}, fp, separators=(",", ":"))
             feitos += 1
-        if not f.teste:
-            time.sleep(0.12)
-        if i and i % 200 == 0:
-            print(f"  … {i}/{len(codigos)} empresas")
     with open(os.path.join(pasta, "_gerado.txt"), "w") as fp:
         fp.write(hoje.isoformat())
     print(f"proventos: {feitos} ativos com proventos/eventos ({len(codigos)} empresas, {falhas} falharam)")

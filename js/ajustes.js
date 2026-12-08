@@ -18,6 +18,7 @@ function renderSettings() {
   $('#backupInfo').textContent = ub ? `Último backup: ${new Date(ub).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}` : 'Seus dados ficam só neste aparelho. Ainda sem backup.';
   $('#verExemplo').hidden = !!ui.demo;
   const soma = state.categorias.reduce((a, c) => a + (+c.orcamento || 0), 0);
+  $('#contaInfo').textContent = contaAtiva() ? `Na conta agora: ${money(saldoContaHoje())} · toque para ajustar` : 'Informe quanto tem na conta: o que sobra passa para o próximo mês.';
   $('#orcGeralInfo').textContent = +state.orcamentoMes > 0 ? `${money(state.orcamentoMes)} por mês · aviso em 80% e 100%` : soma ? `Soma das categorias: ${money(soma)} · toque para definir um total` : 'Defina quanto quer gastar no mês';
   const rec = recorrentes();
   $('#sugestoesFixos').innerHTML = rec.length ? `<div class="sug-wrap"><p class="sug-h">${ic('repetir', 'ic-sm')}Parece conta fixa</p>${sugestoesHtml(rec, 4)}</div>` : '';
@@ -79,6 +80,7 @@ function bindSheetArrastar() {
 function openExpense(id) {
   const g = state.gastos.find(x => x.id === id);
   if (!g) return;
+  if (g.ativo && catById(g.cat).carteira) { openOrdem(g.cat, !!g.resgate, g.ativo.t, g); return; }
   const t0 = tipoOf(g);
   const hoje = isoDate(new Date()), d = new Date(), ontem = isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
   const quando = g.data === hoje ? 'hoje' : g.data === ontem ? 'ontem' : 'outra';
@@ -109,14 +111,16 @@ function openExpense(id) {
         const removed = state.gastos.filter(x => g.grupo ? x.grupo === g.grupo && x.data >= g.data : x.id === g.id);
         const ids = new Set(removed.map(x => x.id));
         state.gastos = state.gastos.filter(x => !ids.has(x.id));
+        removed.forEach(x => ignorarProvento(x));
         save(); render();
-        toast(removed.length > 1 ? `${removed.length} parcelas excluídas` : 'Excluído', 'desfazer', () => { state.gastos.push(...removed); save(); render(); });
+        toast(removed.length > 1 ? `${removed.length} parcelas excluídas` : 'Excluído', 'desfazer', () => { removed.forEach(x => ignorarProvento(x, false)); state.gastos.push(...removed); save(); render(); });
         return;
       }
       const valor = parseAmount(fd.get('valor').trim());
       if (!valor) { toast('Valor inválido'); return false; }
       const newCat = fd.get('cat'), oldCat = g.cat, oldValor = g.valor, oldData = g.data;
       Object.assign(g, { desc: fd.get('desc').trim(), valor, data: fd.get('data'), cat: newCat, metodo: fd.get('metodo'), nota: fd.get('nota').trim() });
+      if (g.auto === 'provento' && g.prov) g.prov.manual = true;   // editou o provento: o app não mexe mais nele
       if (tipoCat(catById(newCat)) === 'invest' && fd.get('resgate')) g.resgate = true; else delete g.resgate;
       if (fd.has('titulo')) {
         const nt = String(fd.get('titulo')).trim(), tx = parseFloat(String(fd.get('taxa') || '').replace(',', '.'));

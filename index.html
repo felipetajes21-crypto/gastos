@@ -227,7 +227,7 @@
       </div>
       <div class="card" id="metaCard"></div>
       <div class="sec">
-        <div class="card-head"><h2 class="sec-t"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg>Meus investimentos</h2><button type="button" class="link" id="novaCaixinha"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>caixinha</button></div>
+        <div class="card-head"><h2 class="sec-t"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg>Meus investimentos</h2><span class="links"><button type="button" class="link" id="novaCarteira"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>carteira</button><button type="button" class="link" id="novaCaixinha"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>caixinha</button></span></div>
         <div id="invPos" class="pos-grid"></div>
       </div>
       <div class="card">
@@ -280,6 +280,10 @@
         <div class="linha estatica"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Armazenamento<small id="persistInfo">Verificando…</small></span></div>
       </div>
 
+      <h2 class="grupo-t">Conta</h2>
+      <div class="card grupo">
+        <button type="button" class="linha" id="contaAjustes"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg></span><span class="linha-t">Saldo em conta<small id="contaInfo">Informe quanto tem na conta: o que sobra passa para o próximo mês.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+      </div>
       <h2 class="grupo-t">Cartão de crédito</h2>
       <div class="card grupo" id="cartaoAjustes"></div>
 
@@ -385,6 +389,7 @@
   <script src="js/telas.js"></script>
   <script src="js/analise.js"></script>
   <script src="js/investir.js"></script>
+  <script src="js/carteira.js"></script>
   <script src="js/ajustes.js"></script>
   <script src="js/extras.js"></script>
   <script src="js/inicio.js"></script>

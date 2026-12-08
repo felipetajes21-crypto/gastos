@@ -464,6 +464,9 @@
   .mini.faltou .k i { background: var(--over-soft); color: var(--over); }
   .mini .v { font-size: 1.0625rem; font-weight: 800; letter-spacing: -.02em; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mini.faltou .v { color: var(--over); }
+  .mini.conta .k i { background: var(--accent-soft); color: var(--accent); }
+  .conta-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .conta-box .conta-fim { font-weight: 750; }
   .mini .sub { font-size: 0.7188rem; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub-head { margin-top: var(--e5); padding-top: var(--e5); border-top: 1px solid var(--line); }
   #recentList .tx-row, #topList .tx-row, #invList .tx-row { padding: 8px 0; }
@@ -936,4 +939,47 @@
   body.rapido { background: var(--surface); }
   body.rapido main::before { content: ''; display: block; width: 40px; height: 5px; margin: -4px auto 12px; border-radius: 3px; background: var(--line-2); }
   body.rapido .aviso-compras, body.rapido .aviso-backup { display: none !important; }
+}
+
+/* ───────────────────────── Saldo em conta e carteira de ações ───────────────────────── */
+@layer telas {
+  .card-head .links { display: inline-flex; gap: 14px; }
+  .tk { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 0.625rem; font-weight: 800; letter-spacing: .02em;
+    color: var(--tk); background: color-mix(in oklch, var(--tk) 16%, var(--surface)); border: 1px solid color-mix(in oklch, var(--tk) 30%, transparent); }
+  .cart-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+  .cart-resumo > div { padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); min-width: 0; }
+  .cart-resumo small { display: block; font-size: var(--t-mini); color: var(--muted); font-weight: 600; }
+  .cart-resumo b { display: block; font-size: 0.9375rem; font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; }
+  .cart-resumo b + small { margin-top: 2px; font-weight: 700; }
+  .cart-receber { display: flex; align-items: center; gap: 6px; margin: 0 0 8px !important; color: var(--ink-2); }
+  .aviso-ev { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px !important; padding: 10px 12px; border-radius: var(--r-sm); background: var(--ouro-soft, var(--surface-2)); color: var(--ink-2); }
+  .ativos { list-style: none; margin: 0; padding: 4px 0; }
+  .ativos li + li { border-top: 1px solid var(--line); }
+  .ativo-l { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .ativo-n { flex: 1; min-width: 0; font-size: 0.9375rem; }
+  .ativo-n small, .ativo-v small { display: block; font-size: var(--t-mini); color: var(--muted); font-weight: 500; }
+  .ativo-v { text-align: right; white-space: nowrap; font-size: 0.9375rem; }
+  .cot-tag { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 0 !important; }
+  .ativo-busca { position: relative; }
+  .sug:empty { display: none; }
+  .sug { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+  .sug button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 10px; border: 0; background: none; color: inherit; text-align: left; font-size: 0.875rem; }
+  .sug button + button { border-top: 1px solid var(--line); }
+  .sug button > span:nth-child(2) { flex: 1; min-width: 0; }
+  .sug small { display: block; color: var(--muted); font-size: var(--t-mini); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sug .tk { width: 34px; height: 34px; border-radius: 10px; font-size: 0.5625rem; }
+  .ordem-total { margin: 4px 0 6px !important; min-height: 1.2em; }
+  .ativo-h { display: flex; align-items: center; gap: 12px; }
+  .ativo-h small { display: block; font-size: var(--t-mini); color: var(--muted); font-weight: 500; }
+  .ops { list-style: none; margin: 0 0 14px; padding: 4px 12px; background: var(--surface-2); border-radius: var(--r-sm); }
+  .ops li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; font-size: 0.875rem; }
+  .ops li + li { border-top: 1px solid var(--line); }
+  .ops small { display: block; font-size: var(--t-mini); color: var(--muted); }
+  .ops b { white-space: nowrap; }
+  .ops .op-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; border: 0; background: none; color: inherit; text-align: left; padding: 0; font-size: 0.875rem; }
+  .provs li > span:first-child { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .provs li > span:first-child small { flex-basis: 100%; }
+  .provs .tk { width: 28px; height: 28px; border-radius: 8px; font-size: 0.5rem; }
+  #provChart { margin: 4px 0 8px; }
+  @media (max-width: 380px) { .cart-resumo { grid-template-columns: 1fr 1fr; } .cart-resumo > div:last-child { grid-column: span 2; } }
 }

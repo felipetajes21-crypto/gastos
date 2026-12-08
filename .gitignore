@@ -7,3 +7,5 @@ android/local.properties
 tests/saida/
 tests/saida-*.png
 historico.json
+ativos.json
+proventos/
