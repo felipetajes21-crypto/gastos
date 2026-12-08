@@ -19,3 +19,4 @@ for t in ("PETR4", "MXRF11", "BBAS3", "MGLU3", "ITSA4", "TAEE11", "BOVA11", "AAP
 for t in ("MGLU3", "IRBR3", "BBAS3"):
     p = f"/tmp/s/proventos/{t}.json"
     if os.path.exists(p): print(t, "eventos", json.load(open(p))["s"][:4])
+# rodada 2
