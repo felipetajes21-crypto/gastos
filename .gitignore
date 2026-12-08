@@ -9,3 +9,5 @@ tests/saida-*.png
 historico.json
 ativos.json
 proventos/
+precos/
+precos-cache/

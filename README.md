@@ -69,7 +69,7 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 
 ### Caixinhas e cartão de crédito
 
-- **Caixinhas separadas:** em **Investir → + caixinha** crie quantas quiser (Viagem, Celular…). Rendem igual à caixinha principal, podem ter um **objetivo** com barra de progresso, e dá para **mover** dinheiro entre elas (não conta como investir nem tirar). Para guardar direto: `guardei 50 na caixinha viagem`.
+- **Caixinhas separadas:** em **Investir → + → Caixinha** crie quantas quiser (Viagem, Celular…). Rendem igual à caixinha principal, podem ter um **objetivo** com barra de progresso, e dá para **mover** dinheiro entre elas (não conta como investir nem tirar). Para guardar direto: `guardei 50 na caixinha viagem`.
 - **Cartão de crédito:** em **Ajustes → Cartão** informe o dia em que a fatura fecha e vence. Compras com “crédito”/“cartão” somam na **fatura aberta** (aparece no Início, com a fatura fechada e o vencimento).
 - **Caixinha do cartão:** guarde ali o dinheiro da fatura (ou ligue o **guardar automático** de cada compra no crédito). Ela rende, mas **não conta como investimento** — a compra já contou como gasto, então nada é contado duas vezes.
 - **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo.
@@ -78,15 +78,27 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 
 Em **Ajustes → Conta** (ou no card do mês, no Início) informe quanto tem na conta agora. Daí em diante o app acompanha sozinho: entradas somam, gastos tiram, **investir tira e resgatar devolve** (tirar da caixinha, vender ação), proventos somam. Compras no crédito só saem quando a fatura é paga (se o cartão estiver configurado). O que **sobra num mês passa para o próximo** — e o que faltou também: o mês seguinte começa com o saldo que ficou, não do zero. O Início mostra “Na conta” no lugar de “Sobrou”; lançamentos com data anterior ao saldo informado não mexem nele (já estavam contados no valor que você digitou).
 
+### Organizar, “já tinha” e excluir
+
+- **Mudar a ordem:** em **Meus investimentos**, toque no ícone de setas e use subir/descer.
+- **Já tinha dinheiro aplicado e não lembra a data?** No card do investimento, toque em **⋯ → Já tinha dinheiro aqui** (ou, ao criar uma caixinha, preencha “Quanto já tem nela”). Nas ações, marque **Já tenho** na compra e informe o preço médio da corretora (ou digite `tenho 100 petr4 a 30`). Conta a partir de hoje, **não sai do saldo em conta** e não entra como “investido no mês”.
+- **Excluir** qualquer caixinha (inclusive a do cartão) em **⋯ → Excluir**; as movimentações dela saem junto, com desfazer.
+
+### Pesquisar ações
+
+Toque na **lupa** em Meus investimentos e pesquise qualquer ação, FII, ETF ou BDR da B3 (sem nada digitado, aparecem os mais negociados do dia). A tela do ativo mostra o preço de agora (atraso de ~15 min), o **gráfico** de 1 dia, 1 mês, 6 meses, 1 ano ou 5 anos (arraste o dedo para ver o preço de cada dia), mínima e máxima do período, proventos dos últimos 12 meses (e o quanto representam do preço) e os últimos proventos por cota. Dali dá para comprar.
+
 ### Carteira de ações
 
-Em **Investir → + carteira** crie quantas carteiras quiser e registre compras e vendas de **qualquer ativo da B3** (ações, FIIs, ETFs, BDRs, units). Ou digite no Início: `comprei 10 petr4 a 38,50`, `vendi 50 mxrf11 a 10 ontem` (sem preço, usa a cotação). O app mostra:
+Em **Investir → + → Carteira de ações** crie quantas carteiras quiser e registre compras e vendas de **qualquer ativo da B3** (ações, FIIs, ETFs, BDRs, units). Ou digite no Início: `comprei 10 petr4 a 38,50`, `vendi 50 mxrf11 a 10 ontem` (sem preço, usa a cotação). O app mostra:
 
 - **Cotação atual** de cada ativo (atraso de ~15 min), preço médio, resultado em R$ e %, e o peso de cada um na carteira; a venda usa o preço médio e mostra o lucro realizado.
 - **Proventos** (dividendos, JCP, rendimentos de FII): calculados pela quantidade que você tinha na **data com**. Os já pagos **entram sozinhos como entradas** (categoria Proventos) na data do pagamento, e somam no saldo em conta; os anunciados aparecem em “a receber”. JCP já vem com os 15% de IR descontados. Apagou um provento? Ele não volta.
 - **Desdobramentos, grupamentos e bonificações** não são aplicados sozinhos: o app avisa para você conferir a quantidade.
 
 De onde vêm os dados (tudo grátis, sem chave): o robô `scripts/ativos.py` roda a cada 30 min no horário do pregão e grava `ativos.json` (~90 KB, todos os ativos à vista, a partir do arquivo oficial de cotações da B3 — COTAHIST — e da lista pública da brapi.dev) e `proventos/TICKER.json` (do site da B3, 1x por dia, guardado em cache entre execuções). Para os ativos que estão na sua carteira, o app também pergunta direto à brapi.dev a cada 5 min. Sem internet, usa as últimas cotações guardadas.
+
+O gráfico usa `precos/TICKER.json`, montado por `scripts/precos.py` com os arquivos oficiais de cotações da B3 (COTAHIST): um ponto por pregão no último ano e um por semana nos 5 anos antes, já ajustado por desdobramentos e grupamentos. Os arquivos de cada ano são baixados uma vez só (a primeira execução leva ~13 min) e ficam guardados no cache do GitHub; depois disso cada execução leva segundos. O preço de agora e o gráfico do dia vêm direto da B3 (cotacao.b3.com.br), pelo próprio celular.
 
 ## O que tem
 
@@ -172,7 +184,8 @@ node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas 
 node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
 node tests/versoes.test.js    a versão é a mesma em todos os arquivos
 node tests/historico.test.js  rendimento dia a dia com o histórico do CDI/Selic (robô com dados falsos)
-node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos e saldo em conta
+node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos, saldo em conta, “já tenho” e ordem
+node tests/precos.test.js     robô do histórico de preços (anos + dias, desdobramento, fator de cotação, cache)
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
@@ -191,6 +204,7 @@ js/                   lógica, em scripts comuns carregados nesta ordem:
   analise.js          Análise e gráficos
   investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
   carteira.js         saldo em conta, carteira de ações, cotações e proventos
+  mercado.js          pesquisar ativo, tela do ativo e gráfico de preço
   ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
   extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
   inicio.js           boas-vindas, modo exemplo e inicialização

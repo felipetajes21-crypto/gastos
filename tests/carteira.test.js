@@ -180,5 +180,23 @@ const r1 = app.lancarOrdemTexto(o1);
 conferir('lança a compra na carteira', r1 && s0.gastos.length === antesN + 1 && r1.g.cat === 'cart-1' && r1.g.valor === 385 && r1.g.ativo.q === 10);
 conferir('carteira soma a compra digitada', app.posicaoCarteira('cart-1').lista.find(a => a.t === 'PETR4').q === 160);
 
+// ── "Já tenho" (sem data): não sai da conta, não conta como investido no mês, recebe proventos ainda não pagos
+const o4 = app.lerOrdem('tenho 100 petr4 a 30');
+conferir('lê "tenho 100 petr4 a 30"', o4 && o4.jaTinha && o4.q === 100 && o4.p === 30 && o4.data === iso(hoje), JSON.stringify(o4));
+s0.categorias.push({ id: 'cart-2', tipo: 'invest', carteira: true, nome: 'Antiga', emoji: '📈', palavras: [] });
+const contaAntes = app.saldoContaEm(iso(hoje));
+s0.gastos.push({ id: 'ja1', desc: 'Já tinha PETR4', valor: 3000, data: iso(hoje), cat: 'cart-2', metodo: '', criado: Date.now(), ativo: { t: 'PETR4', q: 100, p: 30 }, jaTinha: true });
+s0.gastos.push({ id: 'ja2', desc: 'Já tinha em Caixinha', valor: 800, data: iso(hoje), cat: 'caixinha', metodo: '', criado: Date.now(), jaTinha: true });
+conferir('"já tenho" não mexe no saldo em conta', perto(app.saldoContaEm(iso(hoje)), contaAntes));
+conferir('"já tenho" não conta como investido no mês', !app.__estado().gastos.filter(g => g.jaTinha).some(g => app.contaComoInvest(g)));
+const pj = app.posicaoCarteira('cart-2').lista.find(a => a.t === 'PETR4');
+conferir('"já tenho": recebe o JCP anunciado (pago depois de hoje), não o dividendo antigo', pj.provs.length === 1 && pj.provs[0].tipo === 'J' && !pj.provs[0].pago, JSON.stringify(pj.provs));
+const cx = app.investPositions().find(p => p.c.id === 'caixinha');
+conferir('"já tenho" na caixinha: entra no total sem rendimento inventado', cx && perto(cx.aportado, 800) && Math.abs((cx.atual ?? cx.aportado) - 800) < 1, JSON.stringify(cx && { a: cx.aportado, at: cx.atual }));
+// ordem dos investimentos
+const ids0 = app.investPositions().map(p => p.c.id);
+s0.ordemInvest = [ids0[ids0.length - 1]];
+conferir('ordem escolhida: o escolhido vem primeiro, o resto na ordem de antes', app.investPositions().map(p => p.c.id).join() === [ids0[ids0.length - 1], ...ids0.slice(0, -1)].join());
+
 console.log(`\ncarteira: ${ok} ok, ${falhas} falha(s)`);
 process.exitCode = falhas ? 1 : 0;

@@ -1,6 +1,6 @@
 /* Gastos · carteira.js: saldo em conta e carteira de ações (ações, FIIs, ETFs e BDRs da B3). */
 'use strict';
-VERSOES_JS.carteira = '45';
+VERSOES_JS.carteira = '46';
 
 // ───────────────────────── Saldo em conta ─────────────────────────
 // Você informa quanto tem na conta em um momento (state.conta = { valor, data, ts }).
@@ -9,6 +9,7 @@ VERSOES_JS.carteira = '45';
 // O que sobra (ou falta) num mês fica na conta e o mês seguinte começa com ele.
 const contaAtiva = () => !!(state.conta && typeof state.conta.valor === 'number' && state.conta.data);
 function efeitoNaConta(g) {
+  if (g.jaTinha) return 0;   // "já tenho": o dinheiro já estava aplicado, não sai da conta
   const t = tipoOf(g);
   if (t === 'entrada') return g.valor;
   if (t === 'gasto') return state.cartao && g.metodo === 'credito' ? 0 : -g.valor;
@@ -160,9 +161,13 @@ async function atualizarCarteira(forcar = false) {
 }
 
 // quantidade de um ativo na carteira no fim do dia `dia` (a "data com" do provento)
-function qtdEm(catId, t, dia) {
+// "Já tenho" (sem data): conta para os proventos pagos a partir do dia em que foi informado
+function qtdEm(catId, t, dia, pag = '') {
   let q = 0;
-  for (const g of negociacoes(catId)) if (g.ativo.t === t && g.data <= dia) q += g.resgate ? -g.ativo.q : g.ativo.q;
+  for (const g of negociacoes(catId)) {
+    if (g.ativo.t !== t) continue;
+    if (g.data <= dia || (g.jaTinha && !g.resgate && (!pag || pag >= g.data))) q += g.resgate ? -g.ativo.q : g.ativo.q;
+  }
   return Math.max(0, Math.round(q * 1e6) / 1e6);
 }
 // Posição de cada ativo: quantidade, preço médio, custo, valor de hoje, lucro realizado nas vendas
@@ -210,7 +215,7 @@ function posicaoCarteira(catId) {
 function provsDoAtivo(catId, t) {
   const hoje = isoDate(new Date()), out = [];
   for (const [dc, pg, v, tp] of (PROVS[t] || {}).e || []) {
-    const q = qtdEm(catId, t, dc);
+    const q = qtdEm(catId, t, dc, pg);
     if (q <= 0) continue;
     const liq = tp === 'J' ? v * 0.85 : v;
     out.push({ t, dataCom: dc, pag: pg || '', tipo: tp, porCota: liq, q, valor: Math.round(q * liq * 100) / 100, pago: !!pg && pg <= hoje, chave: `${catId}|${t}|${dc}|${pg}|${tp}|${v}` });
@@ -299,7 +304,7 @@ function bindCarteira(el, catId) {
   on('proventos', () => openProventos(catId));
   on('editar', () => openCarteira(catId));
 }
-function openCarteira(id) {
+function openCarteira(id, tComprar = '') {
   const c = id ? catById(id) : { nome: carteiras().length ? '' : 'Minha carteira', emoji: '📈' };
   const n = id ? negociacoes(id).length : 0;
   openSheet(`<h3>${ic('investir')}${id ? 'Editar carteira' : 'Nova carteira de ações'}</h3>
@@ -326,11 +331,11 @@ function openCarteira(id) {
       save(); render();
       carregarAtivos();
       toast(`Carteira “${nome}” criada`, null, null, 'investir');
-      setTimeout(() => openOrdem(nova.id, false), 350);
+      setTimeout(() => openOrdem(nova.id, false, tComprar), 350);
     });
 }
 // sugestões de ativos enquanto digita (código ou nome)
-function sugerirAtivos(q, so) {
+function sugerirAtivos(q, so, limite = 7) {
   if (!ATIVOS) return [];
   const Q = norm(q).toUpperCase().replace(/\s+/g, '');
   if (!Q) return [];
@@ -341,21 +346,21 @@ function sugerirAtivos(q, so) {
     if (s >= 0) out.push([s, t, a]);
   }
   // mais negociados primeiro (PETR4 antes de PETR3), depois o mais curto
-  return out.sort((x, y) => x[0] - y[0] || (y[2][5] || 0) - (x[2][5] || 0) || x[1].length - y[1].length || x[1].localeCompare(y[1])).slice(0, 7).map(([, t, a]) => ({ t, nome: a[0], tipo: a[1], preco: a[2] }));
+  return out.sort((x, y) => x[0] - y[0] || (y[2][5] || 0) - (x[2][5] || 0) || x[1].length - y[1].length || x[1].localeCompare(y[1])).slice(0, limite).map(([, t, a]) => ({ t, nome: a[0], tipo: a[1], preco: a[2] }));
 }
 // Comprar / vender (ou editar uma negociação)
 // ── Compra e venda digitadas ou faladas na entrada rápida: "comprei 10 petr4 a 38,50", "vendi 5 mxrf11"
-const RX_ORDEM = /^\s*(comprei|compra|comprar|vendi|venda|vender)\s+(\d+(?:[.,]\d+)?)\s+(?:(?:a[çc][õo]es|cotas?|pap[eé]is)\s+(?:d[aeo]s?\s+)?)?([a-z0-9]{4}\s?\d{1,2})\b(?:\s+(?:a|por|de|@|cada|pagando)\s*(?:r\$\s*)?(\d+(?:[.,]\d+)?))?(?:\s+(?:cada|a cota|a a[çc][ãa]o|por cota|por a[çc][ãa]o))?(.*)$/i;
+const RX_ORDEM = /^\s*(comprei|compra|comprar|vendi|venda|vender|j[aá] tenho|tenho)\s+(\d+(?:[.,]\d+)?)\s+(?:(?:a[çc][õo]es|cotas?|pap[eé]is)\s+(?:d[aeo]s?\s+)?)?([a-z0-9]{4}\s?\d{1,2})\b(?:\s+(?:a|por|de|@|cada|pagando)\s*(?:r\$\s*)?(\d+(?:[.,]\d+)?))?(?:\s+(?:cada|a cota|a a[çc][ãa]o|por cota|por a[çc][ãa]o))?(.*)$/i;
 function lerOrdem(text) {
   const m = RX_ORDEM.exec(String(text || ''));
   if (!m) return null;
   const t = m[3].toUpperCase().replace(/\s+/g, '');
   if (!ehTicker(t)) return null;
-  const venda = /^vend/i.test(m[1]);
+  const venda = /^vend/i.test(m[1]), jaTinha = /tenho/i.test(m[1]);
   const q = parseAmount(m[2]), pInf = m[4] ? parseAmount(m[4]) : null;
   const p = pInf || precoAtivo(t);
   const resto = parseText(m[5] || '');
-  return { venda, t, q, p, precoInformado: !!pInf, data: resto.data };
+  return { venda, t, q, p, precoInformado: !!pInf, data: jaTinha ? isoDate(new Date()) : resto.data, jaTinha };
 }
 // carteira onde a ordem entra: a venda sai de quem tem o ativo; a compra vai para quem já tem, senão a primeira
 function carteiraDaOrdem(o) {
@@ -371,9 +376,9 @@ function ordemPrevia(o) {
   const tem = qtdEm(c.id, o.t, '9999-12-31');
   return [
     `<span class="chip value invest">${o.p ? money(o.q * o.p) : 'sem preço'}</span>`,
-    `<span class="chip">${ic(o.venda ? 'menos' : 'mais', 'ic-sm')} ${o.venda ? 'Venda' : 'Compra'} · ${qtdFmt(o.q)} ${tkBadge(o.t)} ${o.p ? `a ${money(o.p)}${o.precoInformado ? '' : ' (cotação)'}` : ''}</span>`,
+    `<span class="chip">${ic(o.venda ? 'menos' : 'mais', 'ic-sm')} ${o.jaTinha ? 'Já tenho' : o.venda ? 'Venda' : 'Compra'} · ${qtdFmt(o.q)} ${tkBadge(o.t)} ${o.p ? `${o.jaTinha ? 'PM' : 'a'} ${money(o.p)}${o.precoInformado ? '' : ' (cotação)'}` : ''}</span>`,
     `<span class="chip">${badge(c, 'xs')}${escapeHtml(c.nome)}</span>`,
-    `<span class="chip">${ic('calendario', 'ic-sm')} ${relDay(o.data)}</span>`,
+    o.jaTinha ? `<span class="chip">não sai do saldo em conta</span>` : `<span class="chip">${ic('calendario', 'ic-sm')} ${relDay(o.data)}</span>`,
     o.venda && o.q > tem + 1e-6 ? `<span class="chip aviso">você tem ${qtdFmt(tem)} ${o.t}</span>` : '',
   ].join('');
 }
@@ -384,14 +389,14 @@ function lancarOrdemTexto(o) {
   const hoje = isoDate(new Date());
   const tem = qtdEm(c.id, o.t, '9999-12-31');
   if (!o.p || !o.q || o.data > hoje || (o.venda && o.q > tem + 1e-6)) {
-    openOrdem(c.id, o.venda, o.t, null, { q: o.q ? String(o.q).replace('.', ',') : '', p: o.p ? String(o.p.toFixed(2)).replace('.', ',') : '', data: o.data });
+    openOrdem(c.id, o.venda, o.t, null, { q: o.q ? String(o.q).replace('.', ',') : '', p: o.p ? String(o.p.toFixed(2)).replace('.', ',') : '', data: o.data, jaTinha: o.jaTinha });
     return null;
   }
   const valor = Math.round(o.q * o.p * 100) / 100;
-  const g = lancarInterno({ desc: `${o.venda ? 'Venda' : 'Compra'} ${o.t}`, valor, data: o.data, cat: c.id, resgate: o.venda, ativo: { t: o.t, q: o.q, p: Math.round(o.p * 1e4) / 1e4 } });
+  const g = lancarInterno({ desc: `${o.jaTinha ? 'Já tinha' : o.venda ? 'Venda' : 'Compra'} ${o.t}`, valor, data: o.data, cat: c.id, resgate: o.venda, ativo: { t: o.t, q: o.q, p: Math.round(o.p * 1e4) / 1e4 }, ...(o.jaTinha ? { jaTinha: true } : {}) });
   sincronizarProventos(); save();
   carregarProventos(tickersCarteiras()).then(m => { if (m && sincronizarProventos()) save(); render(); });
-  return { g, msg: `${o.venda ? 'Vendeu' : 'Comprou'} ${qtdFmt(o.q)} ${o.t} · ${money(valor)}` };
+  return { g, msg: `${o.jaTinha ? 'Adicionou' : o.venda ? 'Vendeu' : 'Comprou'} ${qtdFmt(o.q)} ${o.t} · ${money(valor)}` };
 }
 
 function openOrdem(catId, venda, tSel = '', editar = null, pre = null) {
@@ -404,14 +409,17 @@ function openOrdem(catId, venda, tSel = '', editar = null, pre = null) {
     <div class="field ativo-busca"><label for="oT">Ativo</label><input id="oT" name="t" value="${escapeHtml(g0.t)}" placeholder="${venda ? 'qual ativo?' : 'ex.: PETR4, MXRF11, Itaú'}" autocomplete="off" autocapitalize="characters" required ${editar ? 'readonly' : ''}><div class="sug" id="oSug" role="listbox"></div><small id="oInfo" class="muted"></small></div>
     <div class="field-row"><div class="field"><label for="oQ">Quantidade</label><input id="oQ" name="q" inputmode="decimal" value="${g0.q ? String(g0.q).replace('.', ',') : ''}" placeholder="ex.: 10" required></div>
     <div class="field"><label for="oP">Preço por cota (R$)</label><input id="oP" name="p" inputmode="decimal" value="${g0.p ? String(g0.p).replace('.', ',') : ''}" placeholder="ex.: 38,50" required></div></div>
-    <div class="field"><label for="oD">Data</label><input id="oD" type="date" name="data" value="${editar ? editar.data : (pre && pre.data && pre.data <= hoje ? pre.data : hoje)}" max="${hoje}" required></div>
+    ${venda ? '' : `<label class="check"><input type="checkbox" name="jaTinha" id="oJa" ${(editar && editar.jaTinha) || (pre && pre.jaTinha) ? 'checked' : ''}> Já tenho (não lembro quando comprei)</label>`}
+    <div class="field" id="oDField"><label for="oD">Data</label><input id="oD" type="date" name="data" value="${editar ? editar.data : (pre && pre.data && pre.data <= hoje ? pre.data : hoje)}" max="${hoje}" required></div>
     <p class="small ordem-total" id="oTot"></p>
-    <p class="muted small">${venda ? 'O valor da venda volta para o seu saldo em conta.' : 'O valor sai do seu saldo em conta e entra na carteira.'} Taxas da corretora: some no preço, se quiser.</p>
+    <p class="muted small" id="oNota">${venda ? 'O valor da venda volta para o seu saldo em conta.' : 'O valor sai do seu saldo em conta e entra na carteira.'} Taxas da corretora: some no preço, se quiser.</p>
     <div class="sheet-actions">${editar ? `<button class="btn danger" value="delete" formnovalidate>${ic('lixo', 'ic-sm')}Excluir</button>` : '<span></span>'}<div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">${editar ? 'Salvar' : venda ? 'Vender' : 'Comprar'}</button></div></div>`,
     (action, fd) => {
       if (action === 'delete') { apagarLancamento(editar.id); return; }
       const t = String(fd.get('t')).trim().toUpperCase().replace(/\s+/g, '');
-      const q = parseAmount(String(fd.get('q')).trim()), p = parseAmount(String(fd.get('p')).trim()), data = String(fd.get('data'));
+      const ja = !venda && !!fd.get('jaTinha');
+      const q = parseAmount(String(fd.get('q')).trim()), p = parseAmount(String(fd.get('p')).trim());
+      const data = ja ? (editar && editar.jaTinha ? editar.data : hoje) : String(fd.get('data'));
       if (!ehTicker(t)) { toast('Escolha um ativo da lista (ex.: PETR4)'); return false; }
       if (ATIVOS && !infoAtivo(t) && !confirm(`${t} não está na lista da B3. Salvar mesmo assim?`)) return false;
       if (!q || q <= 0) { toast('Quantidade inválida'); return false; }
@@ -420,16 +428,25 @@ function openOrdem(catId, venda, tSel = '', editar = null, pre = null) {
       if (venda && q > tem(t) + 1e-6) { toast(`Você tem ${qtdFmt(tem(t))} ${t}`); return false; }
       const valor = Math.round(q * p * 100) / 100;
       if (editar) {
-        Object.assign(editar, { valor, data, desc: `${venda ? 'Venda' : 'Compra'} ${t}` }); editar.ativo = { t, q, p };
+        Object.assign(editar, { valor, data, desc: `${ja ? 'Já tinha' : venda ? 'Venda' : 'Compra'} ${t}` }); editar.ativo = { t, q, p };
+        if (ja) editar.jaTinha = true; else delete editar.jaTinha;
         sincronizarProventos(); save(); render(); carregarProventos(tickersCarteiras()).then(m => { if (m && sincronizarProventos()) save(); render(); });
         toast('Salvo'); return;
       }
-      const g = lancarInterno({ desc: `${venda ? 'Venda' : 'Compra'} ${t}`, valor, data, cat: catId, resgate: venda, ativo: { t, q, p } });
+      const g = lancarInterno({ desc: `${ja ? 'Já tinha' : venda ? 'Venda' : 'Compra'} ${t}`, valor, data, cat: catId, resgate: venda, ativo: { t, q, p }, ...(ja ? { jaTinha: true } : {}) });
       sincronizarProventos(); save(); render();
       carregarProventos(tickersCarteiras()).then(m => { if (m && sincronizarProventos()) save(); render(); });
-      toast(`${venda ? 'Vendeu' : 'Comprou'} ${qtdFmt(q)} ${t} · ${money(valor)}`, 'desfazer', () => { state.gastos = state.gastos.filter(x => x !== g); sincronizarProventos(); save(); render(); }, venda ? 'menos' : 'mais');
+      toast(`${ja ? 'Adicionou' : venda ? 'Vendeu' : 'Comprou'} ${qtdFmt(q)} ${t} · ${money(valor)}`, 'desfazer', () => { state.gastos = state.gastos.filter(x => x !== g); sincronizarProventos(); save(); render(); }, venda ? 'menos' : 'mais');
     });
   const iT = $('#oT'), iQ = $('#oQ'), iP = $('#oP'), sug = $('#oSug'), info = $('#oInfo'), tot = $('#oTot');
+  const ja = $('#oJa');
+  const modoJa = () => {
+    const on = !!(ja && ja.checked);
+    $('#oDField').hidden = on; $('#oD').required = !on;
+    $('label[for=oP]').textContent = on ? 'Preço médio (R$)' : 'Preço por cota (R$)';
+    $('#oNota').textContent = on ? 'Entra na carteira a partir de hoje e não sai do saldo em conta (o dinheiro já estava investido). O preço médio está na corretora.' : 'O valor sai do seu saldo em conta e entra na carteira. Taxas da corretora: some no preço, se quiser.';
+  };
+  if (ja) { ja.onchange = modoJa; modoJa(); }
   const mostrarInfo = () => {
     const t = iT.value.trim().toUpperCase(), a = infoAtivo(t);
     info.innerHTML = a ? `${escapeHtml(a[0])} · ${TIPO_ATIVO[a[1]] || ''} · agora ${money(a[2])}${venda ? ` · você tem ${qtdFmt(tem(t))}` : ''}` : '';
@@ -471,10 +488,11 @@ function openAtivo(catId, t) {
     ${a.eventos.length ? `<p class="aviso-ev small">${ic('alerta', 'ic-sm')} Teve ${a.eventos.map(e => `${NOME_EVENTO[e.tipo]} em ${dataCurta(e.data)}/${e.data.slice(2, 4)}`).join(', ')} depois da sua compra. A quantidade pode ter mudado: confira na corretora e ajuste a compra se precisar.</p>` : ''}
     <div class="rotulo">Compras e vendas</div><ul class="ops">${ops}</ul>
     ${provs ? `<div class="rotulo">Proventos</div><ul class="ops provs">${provs}</ul>` : `<p class="muted small">${PROVS[t] ? 'Nenhum provento desde a sua primeira compra.' : 'Os proventos aparecem quando o app conseguir baixar os dados (precisa de internet).'}</p>`}
-    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Fechar</button><button class="btn" value="vender" ${a.q ? '' : 'disabled'}>Vender</button><button class="btn solid" value="comprar">Comprar mais</button></div></div>`,
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Fechar</button><button class="btn" value="grafico">${ic('analise', 'ic-sm')}Gráfico</button><button class="btn" value="vender" ${a.q ? '' : 'disabled'}>Vender</button><button class="btn solid" value="comprar">Comprar</button></div></div>`,
     action => {
       if (action === 'comprar') setTimeout(() => openOrdem(catId, false, t), 300);
       if (action === 'vender') setTimeout(() => openOrdem(catId, true, t), 300);
+      if (action === 'grafico') setTimeout(() => openCotacao(t), 300);
     });
   $$('#sheetForm [data-op]').forEach(b => b.onclick = () => { const g = state.gastos.find(x => x.id === b.dataset.op); $('#sheet').close(); if (g) setTimeout(() => openOrdem(catId, !!g.resgate, g.ativo.t, g), 300); });
 }

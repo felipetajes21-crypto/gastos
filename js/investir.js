@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '45';
+VERSOES_JS.investir = '46';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -400,7 +400,72 @@ function investPositions() {
     }
     out.push({ c, aportado, atual, saldo, n: items.length, titulos, estimado, liquido, rend, impostos });
   }
-  return out;
+  return ordenarInvest(out);
+}
+// ordem escolhida pela pessoa (Organizar); o que não está na lista fica no fim, na ordem de antes
+function ordenarInvest(lista) {
+  const ord = state.ordemInvest || [];
+  const pos = id => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; };
+  return lista.map((p, i) => [p, i]).sort((a, b) => pos(a[0].c.id) - pos(b[0].c.id) || a[1] - b[1]).map(x => x[0]);
+}
+function moverInvest(id, dir) {
+  const ids = investPositions().map(p => p.c.id);
+  const i = ids.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  state.ordemInvest = ids;
+  save(); renderInvest();
+  const b = document.querySelector(`#invPos .pos[data-id="${id}"] [data-ord="${dir}"]`) || document.querySelector(`#invPos .pos[data-id="${id}"] [data-ord]:not([disabled])`);
+  if (b) b.focus();
+}
+// "+": nova caixinha ou nova carteira de ações
+function openNovoInvest() {
+  openSheet(`<h3>${ic('mais')}Novo</h3>
+    <div class="escolhas">
+      <button type="button" class="escolha" data-novo="caixinha"><span class="escolha-ic">${ic('alvo')}</span><span>Caixinha<small>Separar dinheiro para um objetivo. Rende como a sua caixinha principal.</small></span></button>
+      <button type="button" class="escolha" data-novo="carteira"><span class="escolha-ic">${ic('analise')}</span><span>Carteira de ações<small>Ações, FIIs e ETFs da B3, com cotação e proventos.</small></span></button>
+    </div>
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button></div></div>`, () => {});
+  $$('#sheetForm [data-novo]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(() => b.dataset.novo === 'caixinha' ? openCaixinha(null) : openCarteira(), 250); });
+}
+// Mais opções de um investimento (deixa o card só com o essencial)
+function openOpcoesInvest(id) {
+  const c = catById(id), p = investPositions().find(x => x.c.id === id) || {};
+  const tem = Math.max(0, p.atual ?? p.aportado ?? 0);
+  const op = (acao, icone, t, sub, cls = '') => `<button type="button" class="escolha ${cls}" data-op-inv="${acao}"><span class="escolha-ic">${ic(icone)}</span><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  openSheet(`<h3>${badge(c, 'xs')} ${escapeHtml(c.nome)}</h3>
+    <div class="escolhas">
+      ${op('saldo', 'atualizar', 'Informar saldo de hoje', 'O rendimento passa a contar dele')}
+      ${!isTesouroCat(id) ? op('jatinha', 'mais', 'Já tinha dinheiro aqui', 'Sem precisar da data') : ''}
+      ${tem && !isTesouroCat(id) ? op('mover', 'mover', 'Mover para outra caixinha', '') : ''}
+      ${p.rend ? op('rend', 'investir', 'Quanto rende', escapeHtml(rendTexto(p.rend, false))) : ''}
+      ${c.caixinha ? op('editar', 'editar', 'Nome, emoji e objetivo', '') : ''}
+      ${op('excluir', 'lixo', 'Excluir', p.n ? `Apaga também ${p.n} movimentaç${p.n === 1 ? 'ão' : 'ões'} (dá para desfazer).` : '', 'perigo')}
+    </div>
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Fechar</button></div></div>`, () => {});
+  const acoes = { saldo: () => openSaldo(id), jatinha: () => openMove(id, false, null, true), mover: () => openMover(id), rend: () => openRend(id), editar: () => openCaixinha(id), excluir: () => excluirInvest(id) };
+  $$('#sheetForm [data-op-inv]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(acoes[b.dataset.opInv], 250); });
+}
+// Apaga um investimento (caixinha, caixinha do cartão, reserva…) e as movimentações dele, com desfazer
+function excluirInvest(id) {
+  const c = catById(id);
+  const itens = state.gastos.filter(g => g.cat === id);
+  if (itens.length && !confirm(`Excluir ${c.nome} e ${itens.length} movimentaç${itens.length === 1 ? 'ão' : 'ões'}?`)) return;
+  const antes = { cats: state.categorias.slice(), gastos: state.gastos.slice(), saldo: state.saldos && state.saldos[id], rend: state.rend && state.rend[id], cartao: state.cartao ? { ...state.cartao } : null, removidas: (state.removidas || []).slice() };
+  state.categorias = state.categorias.filter(x => x.id !== id);
+  state.gastos = state.gastos.filter(g => g.cat !== id);
+  if (state.saldos) delete state.saldos[id];
+  if (state.rend) delete state.rend[id];
+  if (state.cartao && state.cartao.reserva === id) { delete state.cartao.reserva; state.cartao.auto = false; }
+  if (DEFAULT_CATEGORIES.some(x => x.id === id)) state.removidas = [...new Set([...(state.removidas || []), id])];
+  save(); render();
+  toast(`${c.nome} excluída`, 'desfazer', () => {
+    state.categorias = antes.cats; state.gastos = antes.gastos; state.removidas = antes.removidas;
+    if (antes.saldo) (state.saldos = state.saldos || {})[id] = antes.saldo;
+    if (antes.rend) (state.rend = state.rend || {})[id] = antes.rend;
+    if (antes.cartao) state.cartao = antes.cartao;
+    save(); render();
+  }, 'lixo');
 }
 function renderInvest() {
   const pos = investPositions();
@@ -451,17 +516,31 @@ function renderInvest() {
     }
     return `<div class="pos ${tem ? '' : 'zero'}" data-id="${p.c.id}">
       <button type="button" class="pos-top" aria-expanded="false">${badge(p.c)}<span class="pos-name">${escapeHtml(p.c.nome)}${p.c.reserva ? '<small class="tag-reserva">para pagar a fatura · não conta como investimento</small>' : ''}<small>${r != null ? `<span class="${r >= 0 ? 'delta-down' : 'delta-up'} sensivel">${r >= 0 ? '+' : '−'}${money(Math.abs(r))}</span> · ` : ''}${obj != null ? `<span class="sensivel">meta ${money(p.c.objetivo)}</span>` : p.rend && p.rend.ind !== 'nenhum' ? escapeHtml(rendTexto(p.rend, false)) : p.titulos ? `${p.titulos.length} título${p.titulos.length > 1 ? 's' : ''}` : 'toque para ver'}</small></span><span class="pos-val num ${p.estimado ? 'dep-taxa' : ''}">${tem ? moneyHtml(tem, { compacto: true }) : (p.c.caixinha || p.c.reserva) && !p.n ? moneyHtml(0, { compacto: true }) : 'zerado'}</span>${obj != null ? anel(obj) : `<span class="pos-seta">${ic('baixo', 'ic-sm')}</span>`}</button>
-      <div class="pos-det">${obj != null ? `<p class="small pos-resumo"><b class="sensivel">${money(tem)}</b> de <span class="sensivel">${money(p.c.objetivo)}</span> · faltam <span class="sensivel">${money(Math.max(0, p.c.objetivo - tem))}</span></p>` : ''}<p class="muted small pos-resumo">${det.join(' · ')}</p>${rendLine}${subs}
+      <div class="pos-det">${p.c.reserva ? '<p class="muted small pos-resumo">Dinheiro guardado para pagar a fatura do cartão. Não conta como investimento.</p>' : ''}${obj != null ? `<p class="small pos-resumo"><b class="sensivel">${money(tem)}</b> de <span class="sensivel">${money(p.c.objetivo)}</span> · faltam <span class="sensivel">${money(Math.max(0, p.c.objetivo - tem))}</span></p>` : ''}<p class="muted small pos-resumo">${det.join(' · ')}</p>${rendLine}${subs}
       <div class="pos-actions">
         <button type="button" class="btn small" data-act="add">${ic('mais', 'ic-sm')}Colocar</button>
         <button type="button" class="btn small" data-act="take" ${tem ? '' : 'disabled'}>${ic('menos', 'ic-sm')}Tirar</button>
-        <button type="button" class="btn small ghost" data-act="saldo" title="Informar quanto tem hoje no banco">${ic('atualizar', 'ic-sm')}Saldo</button>
-        ${tem && !isTesouroCat(p.c.id) ? `<button type="button" class="btn small ghost" data-act="mover">${ic('mover', 'ic-sm')}Mover</button>` : ''}
-        ${p.c.caixinha ? `<button type="button" class="btn small ghost" data-act="editar">${ic('editar', 'ic-sm')}Editar</button>` : ''}
+        <button type="button" class="btn small ghost btn-mais" data-act="mais" aria-label="Mais opções: saldo, já tinha, mover, excluir">${ic('mais-op', 'ic-sm')}</button>
       </div></div>
     </div>`;
   }).join('') : vazio('investir', 'Você ainda não tem nada investido.<br>Toque em <b>Investir</b> acima, ou digite na tela de início:<br><b>guardei 100 na caixinha</b> · <b>investi 200 no tesouro</b>');
-  $$('#invPos .pos').forEach(el => {
+  $('#invPos').classList.toggle('organizando', !!ui.organizando);
+  $('#organizarInv').setAttribute('aria-pressed', String(!!ui.organizando));
+  $('#organizarInv').classList.toggle('sel', !!ui.organizando);
+  if (ui.organizando) {
+    const n = $$('#invPos .pos').length;
+    $$('#invPos .pos').forEach((el, i) => {
+      const id = el.dataset.id;
+      el.classList.remove('aberto');
+      const top = $('.pos-top', el);
+      top.disabled = true; top.removeAttribute('aria-expanded');
+      el.insertAdjacentHTML('beforeend', `<div class="ord-btns"><button type="button" class="btn-ic" data-ord="-1" aria-label="Subir ${escapeHtml(catById(id).nome)}" ${i ? '' : 'disabled'}>${ic('baixo', 'cima')}</button><button type="button" class="btn-ic" data-ord="1" aria-label="Descer ${escapeHtml(catById(id).nome)}" ${i < n - 1 ? '' : 'disabled'}>${ic('baixo')}</button></div>`);
+      $$('[data-ord]', el).forEach(b => b.onclick = () => moverInvest(id, +b.dataset.ord));
+    });
+    if (!$('#ordPronto')) $('#invPos').insertAdjacentHTML('afterend', `<button type="button" class="btn solid ord-pronto" id="ordPronto">${ic('ok', 'ic-sm')}Pronto</button>`);
+    $('#ordPronto').onclick = () => { ui.organizando = false; renderInvest(); };
+  } else if ($('#ordPronto')) $('#ordPronto').remove();
+  if (!ui.organizando) $$('#invPos .pos').forEach(el => {
     const id = el.dataset.id;
     if (ui.posAberta && ui.posAberta[id]) { el.classList.add('aberto'); $('.pos-top', el).setAttribute('aria-expanded', 'true'); }
     $('.pos-top', el).onclick = () => {
@@ -472,9 +551,7 @@ function renderInvest() {
     if (el.classList.contains('carteira')) { bindCarteira(el, id); return; }
     $('[data-act=add]', el).onclick = () => openMove(id, false);
     $('[data-act=take]', el).onclick = () => openMove(id, true);
-    $('[data-act=saldo]', el).onclick = () => openSaldo(id);
-    const mv = $('[data-act=mover]', el); if (mv) mv.onclick = () => openMover(id);
-    const ed = $('[data-act=editar]', el); if (ed) ed.onclick = () => openCaixinha(id);
+    $('[data-act=mais]', el).onclick = () => openOpcoesInvest(id);
     const rl = $('[data-act=rend]', el); if (rl) rl.onclick = () => openRend(id);
     $$('[data-lot]', el).forEach(b => b.onclick = () => openExpense(b.dataset.lot));
   });
@@ -493,7 +570,7 @@ function renderInvest() {
 // ───────────────────────── Caixinhas e cartão de crédito ─────────────────────────
 // Reserva do cartão (dinheiro guardado para pagar a fatura) e transferências entre caixinhas
 // não contam como "investiu" no balanço: a compra no crédito já contou como gasto.
-const contaComoInvest = g => !g.transf && !catById(g.cat).reserva;
+const contaComoInvest = g => !g.transf && !g.jaTinha && !catById(g.cat).reserva;
 const aportesDoMes = k => sum(ofType(k, 'invest').filter(g => !g.resgate && contaComoInvest(g)));
 
 // lançamento feito pelo próprio app (não ensina a categorização com ele)
@@ -512,15 +589,17 @@ function saldoDe(catId) {
 function openCaixinha(id) {
   const c = id ? catById(id) : { nome: '', emoji: '🎯', objetivo: '' };
   const nomeCurto = id ? c.nome.replace(/^Caixinha\s+/i, '') : '';
-  const temLanc = id && state.gastos.some(g => g.cat === id);
   openSheet(`<h3>${id ? ic('editar') + 'Editar caixinha' : ic('mais') + 'Nova caixinha'}</h3>
     <p class="muted small">Rende igual à sua caixinha principal (${escapeHtml(rendTexto(catRend('caixinha'), false))}), só separa o dinheiro para cada coisa.</p>
     <div class="field-row"><div class="field" style="flex:0 0 70px"><label>Emoji</label><input name="emoji" value="${escapeHtml(c.emoji)}" maxlength="4" style="text-align:center;font-size:20px"></div>
     <div class="field"><label>Para quê?</label><input name="nome" value="${escapeHtml(nomeCurto)}" placeholder="ex.: Viagem, Celular, Presente" required></div></div>
     <div class="field"><label>Objetivo (R$, opcional)</label><input name="objetivo" inputmode="decimal" value="${+c.objetivo ? String(c.objetivo).replace('.', ',') : ''}" placeholder="ex.: 1000"></div>
-    <div class="sheet-actions">${id && !temLanc ? '<button class="btn danger" value="delete" formnovalidate>Excluir</button>' : '<span></span>'}<div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Salvar</button></div></div>`,
+    ${id ? '' : `<div class="field"><label>Quanto já tem nela (R$, opcional)</label><input name="jaTem" inputmode="decimal" placeholder="ex.: 500 — rende a partir de hoje"></div>`}
+    <div class="sheet-actions">${id ? '<button class="btn danger" value="delete" formnovalidate>Excluir</button>' : '<span></span>'}<div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Salvar</button></div></div>`,
     (action, fd) => {
-      if (action === 'delete') { state.categorias = state.categorias.filter(x => x.id !== id); save(); render(); toast('Caixinha excluída'); return; }
+      if (action === 'delete') { setTimeout(() => excluirInvest(id), 250); return; }
+      const jaTxt = String(fd.get('jaTem') || '').trim(), jaTem = jaTxt ? parseAmount(jaTxt) : null;
+      if (jaTxt && !(jaTem > 0)) { toast('Valor inválido'); return false; }
       const nome = String(fd.get('nome')).trim();
       if (!nome) { toast('Dê um nome para a caixinha'); return false; }
       const objTxt = String(fd.get('objetivo') || '').trim();
@@ -535,6 +614,7 @@ function openCaixinha(id) {
         state.rend = state.rend || {};
         state.rend[novo.id] = { ...catRend('caixinha') };
         ui.posAberta = ui.posAberta || {}; ui.posAberta[novo.id] = true;
+        if (jaTem > 0) lancarInterno({ desc: `Já tinha em Caixinha ${nome}`, valor: jaTem, data: isoDate(new Date()), cat: novo.id, jaTinha: true });
         id = null; setTimeout(() => { const el = document.querySelector(`#invPos .pos[data-id="${novo.id}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('pisca'); } }, 80);
       }
       save(); render();
@@ -772,7 +852,7 @@ function renderTesouroHoje() {
   $$('#tesHoje li[data-nome]').forEach(li => li.onclick = () => openMove('tesouro', false, li.dataset.nome));
 }
 
-function openMove(catId, resgate, tituloSel) {
+function openMove(catId, resgate, tituloSel, jaTinha = false) {
   const pos = investPositions();
   const has = id => { const p = pos.find(x => x.c.id === id); return p ? Math.max(0, Math.round((p.atual ?? p.aportado) * 100) / 100) : 0; };
   const tesPos = pos.find(x => isTesouroCat(x.c.id) && x.titulos);
@@ -795,8 +875,9 @@ function openMove(catId, resgate, tituloSel) {
     <div class="field"><label>${resgate ? 'De onde' : 'Para onde'}</label><select name="cat">${options.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.emoji} ${escapeHtml(c.nome)}${resgate ? ` — tem ${money(has(c.id))}` : ''}</option>`).join('')}</select></div>
     <div class="field-row">
       <div class="field"><label>Valor (R$)</label><input name="valor" inputmode="decimal" required placeholder="ex.: 100" autofocus></div>
-      <div class="field"><label>Data</label><input name="data" type="date" value="${isoDate(new Date())}" required></div>
+      <div class="field" id="mvData"><label>Data</label><input name="data" type="date" value="${isoDate(new Date())}" required></div>
     </div>
+    ${resgate ? '' : `<label class="check" id="mvJaBox"><input type="checkbox" name="jaTinha" id="mvJa" ${jaTinha ? 'checked' : ''}> Já estava aplicado (não lembro a data)</label>`}
     ${resgate ? '' : `<div id="rendBox" hidden>${rendFields({ ind: 'cdi', pct: 100 }, 'r_')}</div>`}
     <div id="tesBox" hidden>
       <div class="field"><label>Título do Tesouro</label><select name="titulo">${tituloOpts()}</select></div>
@@ -820,7 +901,9 @@ function openMove(catId, resgate, tituloSel) {
         if (valor > hasTit(titulo) + 0.005) { toast(`Você só tem ${money(hasTit(titulo))} em ${titulo}`); return false; }
       } else if (resgate && valor > has(cat) + 0.005) { toast(`Você só tem ${money(has(cat))} em ${catById(cat).nome}`); return false; }
       const c = catById(cat);
-      const created = addExpense({ desc: titulo || c.nome, valor, data: fd.get('data'), cat, metodo: '', resgate });
+      const ja = !resgate && !tes && !!fd.get('jaTinha');
+      const created = addExpense({ desc: ja ? `Já tinha em ${c.nome}` : titulo || c.nome, valor, data: ja ? isoDate(new Date()) : fd.get('data'), cat, metodo: '', resgate });
+      if (ja) created[0].jaTinha = true;
       if (!resgate && !tes && readRend) {
         const r = readRend(), base = catRend(cat);
         state.rend = state.rend || {};
@@ -844,7 +927,7 @@ function openMove(catId, resgate, tituloSel) {
         if (!resgate && g.data !== isoDate(new Date()) && g.taxa == null && !g.pu && !g.cotas) setTimeout(() => toast('Sem a taxa da compra não dá para calcular a valorização — dá para completar depois no Extrato'), 3200);
       }
       render();
-      toast(resgate ? `${money(valor)} tirado de ${c.nome}` : `${money(valor)} colocado em ${c.nome}`, 'desfazer', () => {
+      toast(resgate ? `${money(valor)} tirado de ${c.nome}` : ja ? `${money(valor)} adicionados a ${c.nome}, rendendo a partir de hoje` : `${money(valor)} colocado em ${c.nome}`, 'desfazer', () => {
         state.gastos = state.gastos.filter(g => g.id !== created[0].id); save(); render();
       });
     });
@@ -887,6 +970,15 @@ function openMove(catId, resgate, tituloSel) {
     if (resgate) $('#moveHas').textContent = `Você tem ${money(avail())} aí`;
   };
   s.addEventListener('change', upd);
+  const ja = $('#mvJa');
+  if (ja) {
+    const updJa = () => {
+      $('#mvJaBox').hidden = isTesouroCat(s.value);
+      const on = ja.checked && !isTesouroCat(s.value);
+      $('#mvData').hidden = on; $('#sheetForm input[name=data]').required = !on;
+    };
+    ja.addEventListener('change', updJa); s.addEventListener('change', updJa); updJa();
+  }
   if (ts) ts.addEventListener('change', upd);
   $('#sheetForm input[name=data]').addEventListener('change', upd);
   const ci = $('#cotasInfo');

@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '45';
+VERSOES_JS.inicio = '46';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".
@@ -87,7 +87,9 @@ function init() {
   $('#ocultarAoAbrir').onchange = e => { try { localStorage.setItem('gastos.ocultarAoAbrir', e.target.checked ? '1' : '0'); } catch { /* ok */ } };
   $('#orcGeralBtn').onclick = openOrcamento;
   $('#contaAjustes').onclick = openConta;
-  $('#novaCarteira').onclick = () => openCarteira();
+  $('#novoInvest').onclick = openNovoInvest;
+  $('#organizarInv').onclick = () => { ui.organizando = !ui.organizando; renderInvest(); };
+  $('#buscarAtivo').onclick = () => openBuscaAtivo();
   $('#retroBtn').onclick = openRetro;
   $('#maisFiltros').onclick = openFiltros;
   $('#exportFiltro').onclick = () => exportCSV(ui.listaAtual || [], `extrato-filtrado-${isoDate(new Date())}.csv`);
@@ -155,7 +157,7 @@ function init() {
   $('#addCat').onclick = () => openCategory(null);
   $('#invAdd').onclick = () => openMove(null, false);
   $('#invTake').onclick = () => openMove(null, true);
-  if ($('#novaCaixinha')) $('#novaCaixinha').onclick = () => openCaixinha(null);
+
   if ($('#invVerTodas')) $('#invVerTodas').onclick = () => { ui.cat = ''; ui.search = ''; ui.tipoFiltro = 'invest'; go('list'); };
   $$('#tipoSeg button').forEach(b => b.onclick = () => {
     ui.tipoForce = ui.tipoForce === b.dataset.tipo ? null : b.dataset.tipo;

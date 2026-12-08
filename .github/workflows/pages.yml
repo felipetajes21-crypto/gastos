@@ -46,6 +46,15 @@ jobs:
       - name: Buscar cotações e proventos da B3 (carteira de ações)
         timeout-minutes: 12
         run: python3 scripts/ativos.py . || echo "::warning::Não consegui atualizar as cotações agora"
+      # Histórico de preços (gráfico de cada ativo): os anos da B3 são baixados uma vez e ficam no cache
+      - uses: actions/cache@v4
+        with:
+          path: ~/precos-cache
+          key: precos-v1-${{ steps.hoje.outputs.dia }}
+          restore-keys: precos-v1-
+      - name: Montar o histórico de preços (B3)
+        timeout-minutes: 25
+        run: python3 scripts/precos.py . --cache ~/precos-cache || echo "::warning::Não consegui atualizar o histórico de preços agora"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

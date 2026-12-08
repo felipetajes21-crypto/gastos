@@ -1,6 +1,6 @@
 /* Gastos · entrada.js: Entrada rápida (prévia, vários lançamentos) e microfone. */
 'use strict';
-VERSOES_JS.entrada = '45';
+VERSOES_JS.entrada = '46';
 
 // ───────────────────────── Entrada rápida ─────────────────────────
 // a linha de exemplos embaixo da caixa some depois dos primeiros lançamentos

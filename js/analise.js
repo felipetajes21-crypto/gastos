@@ -1,6 +1,6 @@
 /* Gastos · analise.js: Análise e gráficos (linha, colunas, barras, tooltip). */
 'use strict';
-VERSOES_JS.analise = '45';
+VERSOES_JS.analise = '46';
 
 // ── Análise
 function renderAnalysis() {
