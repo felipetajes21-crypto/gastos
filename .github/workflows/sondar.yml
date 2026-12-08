@@ -1,0 +1,13 @@
+name: Sondar fontes (temporário)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/sondar.py', '.github/workflows/sondar.yml']
+permissions:
+  contents: read
+jobs:
+  sondar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/sondar.py
