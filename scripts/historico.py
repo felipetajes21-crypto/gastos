@@ -78,6 +78,11 @@ def main(path, teste=None):
         dias = sorted(pts)
         out[nome] = {"dias": [(d - inicio).days for d in dias], "taxas": [pts[d] for d in dias]}
         print(f"OK {nome}: {len(dias)} dias, de {dias[0]} a {dias[-1]} (último {pts[dias[-1]]}% ao dia)")
+        # resumo para conferir no registro do robô: taxa média de cada mês, em % ao ano
+        meses = {}
+        for d in dias:
+            meses.setdefault(d.strftime("%Y-%m"), []).append(pts[d])
+        print("  " + " ".join(f"{m}:{((1 + sum(v) / len(v) / 100) ** 252 - 1) * 100:.2f}" for m, v in sorted(meses.items())[-14:]))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
     return 0
