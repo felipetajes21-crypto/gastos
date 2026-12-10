@@ -198,5 +198,36 @@ const ids0 = app.investPositions().map(p => p.c.id);
 s0.ordemInvest = [ids0[ids0.length - 1]];
 conferir('ordem escolhida: o escolhido vem primeiro, o resto na ordem de antes', app.investPositions().map(p => p.c.id).join() === [ids0[ids0.length - 1], ...ids0.slice(0, -1)].join());
 
+// ── Cripto: preço do app (CoinGecko/Binance), sem proventos, quantidade fracionada
+conferir('BTC, ETH e 1INCH são cripto; PETR4 e MXRF11 não', app.ehCripto('BTC') && app.ehCripto('ETH') && app.ehCripto('1INCH') && !app.ehCripto('PETR4') && !app.ehCripto('MXRF11') && !app.ehCripto('123'));
+const cripto = { ts: Date.now(), a: { BTC: ['Bitcoin', 'cripto', 500000, 2.5, null, 9e10, 'bitcoin', 1e13], ETH: ['Ethereum', 'cripto', 20000, -1.2, null, 5e10, 'ethereum', 2e12], PEPE: ['Pepe', 'cripto', 0.0000612, 4, null, 1e9, 'pepe', 1e10] } };
+const st2 = base.freshState();
+st2.categorias.push({ id: 'cart-c', tipo: 'invest', carteira: true, nome: 'Cripto', emoji: '📈', palavras: [] });
+st2.gastos = [
+  { id: 'c1', desc: 'Compra BTC', valor: 400, data: diasAtras(20), cat: 'cart-c', metodo: '', criado: 1, ativo: { t: 'BTC', q: 0.001, p: 400000 } },
+  { id: 'c2', desc: 'Compra PETR4', valor: 300, data: diasAtras(20), cat: 'cart-c', metodo: '', criado: 2, ativo: { t: 'PETR4', q: 10, p: 30 } },
+];
+const appC = carregar(st2, undefined, { ...extra, 'gastos.cripto': JSON.stringify(cripto) });
+const btc = appC.posicaoCarteira('cart-c').lista.find(a => a.t === 'BTC');
+conferir('cripto na carteira: 0,001 BTC × R$ 500 mil = R$ 500, lucro de R$ 100', btc && perto(btc.valor, 500) && perto(btc.resultado, 100) && btc.varDia === 2.5, JSON.stringify(btc && { v: btc.valor, r: btc.resultado, vd: btc.varDia }));
+conferir('cripto não tem proventos', btc && !btc.provs.length);
+conferir('proventos e robô só para os da B3', appC.acoesCarteiras().join() === 'PETR4' && appC.criptosCarteiras().join() === 'BTC');
+conferir('tipo do ativo: Cripto', appC.tipoAtivo('BTC') === 'cripto' && appC.tipoAtivo('ETH') === 'cripto');
+const sb = appC.sugerirAtivos('bitcoin', null), se = appC.sugerirAtivos('eth', null), sp = appC.sugerirAtivos('petr', null);
+conferir('pesquisa acha cripto pelo nome e pelo código, e as ações continuam', sb[0] && sb[0].t === 'BTC' && se[0] && se[0].t === 'ETH' && sp[0] && sp[0].t === 'PETR4', JSON.stringify([sb[0], se[0], sp[0]]));
+conferir('preço de moeda barata não vira R$ 0,00', /0,00006/.test(appC.precoFmt(0.0000612)) && appC.precoFmt(38.5).includes('38,50'), appC.precoFmt(0.0000612));
+const oc1 = appC.lerOrdem('comprei 0,01 btc a 480000');
+conferir('lê "comprei 0,01 btc a 480000"', oc1 && !oc1.venda && oc1.t === 'BTC' && oc1.q === 0.01 && oc1.p === 480000, JSON.stringify(oc1));
+const oc2 = appC.lerOrdem('comprei 200 reais de bitcoin');
+conferir('lê "comprei 200 reais de bitcoin": quantidade pelo preço de agora', oc2 && oc2.t === 'BTC' && perto(oc2.q, 0.0004, 1e-9) && oc2.p === 500000 && !oc2.precoInformado, JSON.stringify(oc2));
+const oc3 = appC.lerOrdem('tenho 0,5 ethereum');
+conferir('lê "tenho 0,5 ethereum"', oc3 && oc3.jaTinha && oc3.t === 'ETH' && oc3.q === 0.5 && oc3.p === 20000, JSON.stringify(oc3));
+const oc4 = appC.lerOrdem('vendi 0,0005 btc ontem');
+conferir('lê "vendi 0,0005 btc ontem"', oc4 && oc4.venda && oc4.q === 0.0005 && oc4.data === diasAtras(1), JSON.stringify(oc4));
+conferir('palavras comuns não viram cripto', appC.lerOrdem('comprei 2 sol') === null && appC.lerOrdem('comprei 1 dot') === null && appC.lerOrdem('comprei 10 de pão') === null && appC.lerOrdem('comprei 5 one') === null);
+conferir('quantidade com muitas casas; "1.000" continua mil', appC.parseQtd('0,00045') === 0.00045 && appC.parseQtd('1.000') === 1000 && appC.parseQtd('38,50') === 38.5 && appC.parseQtd('0.5') === 0.5 && appC.parseQtd('1.234,56') === 1234.56);
+const rc = appC.lancarOrdemTexto(oc1);
+conferir('lança a compra de cripto', rc && rc.g.ativo.t === 'BTC' && rc.g.valor === 4800 && appC.posicaoCarteira('cart-c').lista.find(a => a.t === 'BTC').q === 0.011, JSON.stringify(rc && rc.g));
+
 console.log(`\ncarteira: ${ok} ok, ${falhas} falha(s)`);
 process.exitCode = falhas ? 1 : 0;

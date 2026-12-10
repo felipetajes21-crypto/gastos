@@ -5,11 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Atualiza as taxas do Tesouro Direto a cada 2h em dias úteis (08h–20h de Brasília)
-    - cron: '17 11-23/2 * * 1-5'
-    # Cotações da carteira de ações: a cada 30 min durante o pregão da B3 (10h–18h de Brasília)
-    - cron: '47 13-20 * * 1-5'
-    - cron: '7 14-21 * * 1-5'
+    # Só em dias úteis, das 10h às 18h de Brasília (quando a bolsa funciona): a cada 30 min, de 10:07 a 17:37,
+    # e uma última às 17:57. Cripto não depende do robô: o app busca direto, a qualquer hora.
+    # (horários do GitHub em UTC: Brasília + 3h)
+    - cron: '7,37 13-20 * * 1-5'
+    - cron: '57 20 * * 1-5'
 
 permissions:
   contents: read

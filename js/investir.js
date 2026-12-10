@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '46';
+VERSOES_JS.investir = '47';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -423,7 +423,7 @@ function openNovoInvest() {
   openSheet(`<h3>${ic('mais')}Novo</h3>
     <div class="escolhas">
       <button type="button" class="escolha" data-novo="caixinha"><span class="escolha-ic">${ic('alvo')}</span><span>Caixinha<small>Separar dinheiro para um objetivo. Rende como a sua caixinha principal.</small></span></button>
-      <button type="button" class="escolha" data-novo="carteira"><span class="escolha-ic">${ic('analise')}</span><span>Carteira de ações<small>Ações, FIIs e ETFs da B3, com cotação e proventos.</small></span></button>
+      <button type="button" class="escolha" data-novo="carteira"><span class="escolha-ic">${ic('analise')}</span><span>Carteira de ações e cripto<small>Ações, FIIs e ETFs da B3 e criptomoedas, com cotação e proventos.</small></span></button>
     </div>
     <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button></div></div>`, () => {});
   $$('#sheetForm [data-novo]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(() => b.dataset.novo === 'caixinha' ? openCaixinha(null) : openCarteira(), 250); });

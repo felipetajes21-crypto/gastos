@@ -50,7 +50,7 @@ O app também registra o que **entra** e o que você **investe**. O tipo é dete
 - **Início → Balanço do mês:** entrou, gastou, investiu e quanto sobrou.
 - **Aba Investir:** total investido, onde está cada parte, aportes por mês. Toque num destino e informe o saldo que aparece no banco para ver o **rendimento**.
 - **Quanto rende:** cada investimento tem sua rentabilidade (ex.: caixinha 100% do CDI, CDB 110% do CDI, prefixado 13% ao ano, IPCA + 6%, poupança). O app faz **cada dia útil render com o CDI/Selic que valia naquele dia** (histórico do Banco Central), como o banco faz, para estimar quanto vale hoje e quanto sobra depois do IR e do IOF. Um investimento cadastrado hoje com data de abril rende com as taxas de abril, maio, junho… Dá para digitar: `guardei 500 no cdb 110% do cdi`.
-- **Tesouro Direto:** lista de títulos com as taxas oficiais do dia (Selic, Prefixado, IPCA+, Renda+, Educa+…). Ao investir você escolhe o título e o app estima o valor pelo preço oficial. As taxas são buscadas por um robô do GitHub (`scripts/tesouro.py`) a cada 2h em dias úteis.
+- **Tesouro Direto:** lista de títulos com as taxas oficiais do dia (Selic, Prefixado, IPCA+, Renda+, Educa+…). Ao investir você escolhe o título e o app estima o valor pelo preço oficial. As taxas são buscadas por um robô do GitHub (`scripts/tesouro.py`) a cada 30 min em dias úteis, das 10h às 18h.
 - **Análise → Entradas × saídas:** os últimos 6 meses lado a lado.
 - **Lançamentos fixos** aceitam entradas também (ex.: mesada todo dia 1).
 
@@ -84,19 +84,23 @@ Em **Ajustes → Conta** (ou no card do mês, no Início) informe quanto tem na 
 - **Já tinha dinheiro aplicado e não lembra a data?** No card do investimento, toque em **⋯ → Já tinha dinheiro aqui** (ou, ao criar uma caixinha, preencha “Quanto já tem nela”). Nas ações, marque **Já tenho** na compra e informe o preço médio da corretora (ou digite `tenho 100 petr4 a 30`). Conta a partir de hoje, **não sai do saldo em conta** e não entra como “investido no mês”.
 - **Excluir** qualquer caixinha (inclusive a do cartão) em **⋯ → Excluir**; as movimentações dela saem junto, com desfazer.
 
-### Pesquisar ações
+### Pesquisar ações e cripto
 
-Toque na **lupa** em Meus investimentos e pesquise qualquer ação, FII, ETF ou BDR da B3 (sem nada digitado, aparecem os mais negociados do dia). A tela do ativo mostra o preço de agora (atraso de ~15 min), o **gráfico** de 1 dia, 1 mês, 6 meses, 1 ano ou 5 anos (arraste o dedo para ver o preço de cada dia), mínima e máxima do período, proventos dos últimos 12 meses (e o quanto representam do preço) e os últimos proventos por cota. Dali dá para comprar.
+Toque na **lupa** em Meus investimentos e pesquise qualquer ação, FII, ETF ou BDR da B3, ou uma das 250 maiores criptomoedas (sem nada digitado, aparecem os mais negociados do dia e as maiores criptos). A tela do ativo mostra o preço de agora (atraso de ~15 min), o **gráfico** de 1 dia, 1 mês, 6 meses, 1 ano ou 5 anos (arraste o dedo para ver o preço de cada dia), mínima e máxima do período, proventos dos últimos 12 meses (e o quanto representam do preço) e os últimos proventos por cota. Dali dá para comprar.
 
-### Carteira de ações
+Nas **criptos** o preço é de agora (24h, todo dia, inclusive fim de semana), a variação é das últimas 24h, o gráfico de 1 dia vem de 5 em 5 min e o de 1 mês de hora em hora, e aparece o valor de mercado.
 
-Em **Investir → + → Carteira de ações** crie quantas carteiras quiser e registre compras e vendas de **qualquer ativo da B3** (ações, FIIs, ETFs, BDRs, units). Ou digite no Início: `comprei 10 petr4 a 38,50`, `vendi 50 mxrf11 a 10 ontem` (sem preço, usa a cotação). O app mostra:
+### Carteira de ações e cripto
+
+Em **Investir → + → Carteira de ações e cripto** crie quantas carteiras quiser e registre compras e vendas de **qualquer ativo da B3** (ações, FIIs, ETFs, BDRs, units) e de **criptomoedas** (quantidade com até 8 casas; na cripto dá para informar só o valor investido, ex.: R$ 200, e o app calcula a quantidade). Ou digite no Início: `comprei 10 petr4 a 38,50`, `vendi 50 mxrf11 a 10 ontem`, `comprei 200 reais de bitcoin`, `comprei 0,01 btc a 480000`, `tenho 0,5 eth` (sem preço, usa a cotação). O app mostra:
 
 - **Cotação atual** de cada ativo (atraso de ~15 min), preço médio, resultado em R$ e %, e o peso de cada um na carteira; a venda usa o preço médio e mostra o lucro realizado.
 - **Proventos** (dividendos, JCP, rendimentos de FII): calculados pela quantidade que você tinha na **data com**. Os já pagos **entram sozinhos como entradas** (categoria Proventos) na data do pagamento, e somam no saldo em conta; os anunciados aparecem em “a receber”. JCP já vem com os 15% de IR descontados. Apagou um provento? Ele não volta.
 - **Desdobramentos, grupamentos e bonificações** não são aplicados sozinhos: o app avisa para você conferir a quantidade.
 
-De onde vêm os dados (tudo grátis, sem chave): o robô `scripts/ativos.py` roda a cada 30 min no horário do pregão e grava `ativos.json` (~90 KB, todos os ativos à vista, a partir do arquivo oficial de cotações da B3 — COTAHIST — e da lista pública da brapi.dev) e `proventos/TICKER.json` (do site da B3, 1x por dia, guardado em cache entre execuções). Para os ativos que estão na sua carteira, o app também pergunta direto à brapi.dev a cada 5 min. Sem internet, usa as últimas cotações guardadas.
+De onde vêm os dados (tudo grátis, sem chave): o robô `scripts/ativos.py` roda só em dias úteis, das 10h às 18h, a cada 30 min, e grava `ativos.json` (~90 KB, todos os ativos à vista, a partir do arquivo oficial de cotações da B3 — COTAHIST — e da lista pública da brapi.dev) e `proventos/TICKER.json` (do site da B3, 1x por dia, guardado em cache entre execuções). Para os ativos que estão na sua carteira, o app também pergunta direto à brapi.dev a cada 5 min. Sem internet, usa as últimas cotações guardadas.
+
+Cripto não depende do robô (o mercado não fecha): o app busca direto, a qualquer hora, a lista e os preços em reais no CoinGecko (a cada 2 min no máximo) e, para as moedas da sua carteira e os gráficos, os dados públicos da Binance (par em reais; sem par em reais, o par em dólar × USDT/BRL), com o Mercado Bitcoin e o CoinGecko de reserva. Tudo grátis, sem chave.
 
 O gráfico usa `precos/TICKER.json`, montado por `scripts/precos.py` com os arquivos oficiais de cotações da B3 (COTAHIST): um ponto por pregão no último ano e um por semana nos 5 anos antes, já ajustado por desdobramentos e grupamentos. Os arquivos de cada ano são baixados uma vez só (a primeira execução leva ~13 min) e ficam guardados no cache do GitHub; depois disso cada execução leva segundos. O preço de agora e o gráfico do dia vêm direto da B3 (cotacao.b3.com.br), pelo próprio celular.
 
@@ -170,7 +174,7 @@ Tudo fica salvo **só no aparelho** (localStorage), sem servidor e sem conta. Po
 
 ## Taxas (CDI, Selic, IPCA e Tesouro)
 
-O robô `scripts/tesouro.py` busca as taxas a cada 2h em dias úteis e grava `rates.json`. Junto, `scripts/historico.py` baixa do Banco Central a taxa de **cada dia útil** do CDI (série 12) e da Selic (série 11) dos últimos 5 anos e grava `historico.json` (~30 KB). Cada dia rende a taxa daquele dia × o percentual do investimento (ex.: 110% do CDI); os dias que o Banco Central ainda não publicou (normalmente só ontem e hoje), ou anteriores ao histórico, usam a taxa de hoje. Sem o arquivo, tudo usa a taxa de hoje, como antes. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
+O robô `scripts/tesouro.py` busca as taxas a cada 30 min em dias úteis (10h–18h) e grava `rates.json`. Junto, `scripts/historico.py` baixa do Banco Central a taxa de **cada dia útil** do CDI (série 12) e da Selic (série 11) dos últimos 5 anos e grava `historico.json` (~30 KB). Cada dia rende a taxa daquele dia × o percentual do investimento (ex.: 110% do CDI); os dias que o Banco Central ainda não publicou (normalmente só ontem e hoje), ou anteriores ao histórico, usam a taxa de hoje. Sem o arquivo, tudo usa a taxa de hoje, como antes. O app **abre na hora com a última taxa guardada** e busca a nova em segundo plano (limite de 8 s). Sem internet, os rendimentos usam a última taxa guardada; quando a internet volta (ou você volta para o app), atualiza sozinho e só os valores que dependem de taxa ganham um brilho de carregando.
 
 ## Visual
 
@@ -184,7 +188,7 @@ node tests/novidades.js       boas-vindas, modo exemplo, arrastar, sheet, taxas 
 node tests/fase4.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva, fonte grande
 node tests/versoes.test.js    a versão é a mesma em todos os arquivos
 node tests/historico.test.js  rendimento dia a dia com o histórico do CDI/Selic (robô com dados falsos)
-node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos, saldo em conta, “já tenho” e ordem
+node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos, saldo em conta, “já tenho”, ordem e cripto
 node tests/precos.test.js     robô do histórico de preços (anos + dias, desdobramento, fator de cotação, cache)
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
@@ -203,8 +207,8 @@ js/                   lógica, em scripts comuns carregados nesta ordem:
   telas.js            Início, Extrato, rosca e listas
   analise.js          Análise e gráficos
   investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
-  carteira.js         saldo em conta, carteira de ações, cotações e proventos
-  mercado.js          pesquisar ativo, tela do ativo e gráfico de preço
+  carteira.js         saldo em conta, carteira de ações e cripto, cotações e proventos
+  mercado.js          pesquisar ativo (B3 e cripto), tela do ativo e gráfico de preço
   ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
   extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
   inicio.js           boas-vindas, modo exemplo e inicialização
