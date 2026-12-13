@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '51';
+VERSOES_JS.investir = '52';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -744,6 +744,12 @@ function cicloFatura(fechaKey, c = state.cartao) {
   const itens = state.gastos.filter(g => g.metodo === 'credito' && tipoOf(g) === 'gasto' && g.data >= ini && g.data <= fim && idCartao(cartaoById(g.cartao)) === id);
   return { key: fechaKey, ini, fim, vence, itens, valor: sum(itens), paga: (c.pagas || {})[fim], cartao: c };
 }
+// Nome da fatura como o banco chama: o mês em que ela vence. A que vai de 06/12 a 05/01 e vence 12/01
+// é a "fatura de janeiro", mesmo com as compras sendo de dezembro.
+function nomeFatura(f, ano = true) {
+  const k = f.vence.slice(0, 7);
+  return MONTHS[+k.slice(5) - 1] + (ano && k.slice(0, 4) !== hojeKey().slice(0, 4) ? ' de ' + k.slice(0, 4) : '');
+}
 function faturas(c = state.cartao) {
   const mk = hojeKey(), F = +c.fecha || 1;
   const abertaKey = new Date().getDate() <= Math.min(F, daysInMonth(mk)) ? mk : shiftMonth(mk, 1);
@@ -774,8 +780,8 @@ function cartaoBloco(c) {
   const cartao = `<div class="cc-cartao cc-b-${b}${c.cor ? ' cc-cor-' + c.cor : ''}" style="--cc1:${c1};--cc2:${c2};--cc-ink:${ink}"><span class="cc-dec" aria-hidden="true"></span>
     <div class="cc-c-topo"><span class="cc-c-banco">${escapeHtml(b === 'outro' ? nomeCartao(c) : BANCOS[b][0])}</span><button type="button" class="cc-c-pagar" data-pagar="${id}">Paguei a fatura</button></div>
     <span class="cc-c-chip" aria-hidden="true"></span>
-    ${aberta.paga ? linhaPaga(aberta, true) : `<button type="button" class="cc-c-fatura" data-fatura="${id}|${aberta.key}"><small>Fatura aberta · fecha ${dataCurta(aberta.fim)}${dias ? ` · em ${dias} dia${dias > 1 ? 's' : ''}` : ' · hoje'}</small><b class="num sensivel">${moneyHtml(aberta.valor, { compacto: true })}</b><small>${nCompras(aberta)} · vence ${dataCurta(aberta.vence)}</small></button>`}
-    ${pendente ? `<button type="button" class="cc-c-linha" data-fatura="${id}|${pendente.key}"><span>Fechada · vence ${dataCurta(pendente.vence)}</span><b class="num sensivel">${money(pendente.valor)}</b></button>` : fechada.paga ? linhaPaga(fechada) : ''}
+    <button type="button" class="cc-c-fatura" data-fatura="${id}|${aberta.key}"><small>Fatura de ${nomeFatura(aberta, false)} · fecha ${dataCurta(aberta.fim)}${aberta.paga ? '' : dias ? ` · em ${dias} dia${dias > 1 ? 's' : ''}` : ' · hoje'}</small><b class="num sensivel">${moneyHtml(aberta.valor, { compacto: true })}</b><small>${nCompras(aberta)} · ${aberta.paga ? `paga em ${dataCurta(aberta.paga.data)}` : `vence ${dataCurta(aberta.vence)}`}</small></button>
+    ${pendente ? `<button type="button" class="cc-c-linha" data-fatura="${id}|${pendente.key}"><span>Fatura de ${nomeFatura(pendente, false)} · vence ${dataCurta(pendente.vence)}</span><b class="num sensivel">${money(pendente.valor)}</b></button>` : ''}
     ${lim ? `<div class="cc-c-limite"><div class="cc-c-lim-t"><span>Limite disponível</span><b class="num sensivel">${livre < 0 ? '−' : ''}${money(Math.abs(livre))}</b></div><div class="cc-c-barra" role="img" aria-label="${Math.round(pctUso)}% do limite usado"><div style="width:${pctUso}%"></div></div><small>usado ${money(usado)} de ${money(lim)}</small></div>`
       : `<button type="button" class="cc-c-linha cc-c-semlim" data-editcc="${id}"><span>Colocar o limite do cartão</span>${ic('mais', 'ic-sm')}</button>`}
     <div class="cc-c-pe"><span>${escapeHtml(nomeCartao(c))}${c.final ? ` <span class="cc-c-num">•••• ${escapeHtml(c.final)}</span>` : ''}</span>${bandeiraHtml(c)}</div>
@@ -798,7 +804,6 @@ function renderCartao() {
     const c = cartaoById(b.dataset.pagar), { aberta, fechada } = faturas(c);
     openPagarFatura(fechada.valor > 0 && !fechada.paga ? fechada : aberta);
   });
-  $$('[data-despagar]', el).forEach(b => b.onclick = () => desfazerPagamento(b.dataset.despagar));
   $$('[data-fatura]', el).forEach(b => { b.onclick = () => openFatura(b.dataset.fatura); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.onclick(); } }; });
   $$('[data-guardar]', el).forEach(b => b.onclick = () => openGuardarFatura(reservaDe(cartaoById(b.dataset.guardar)), +b.dataset.falta, false));
   $$('[data-tirar]', el).forEach(b => b.onclick = () => { const r = reservaDe(cartaoById(b.dataset.tirar)); openGuardarFatura(r, saldoDe(r), true); });
@@ -817,8 +822,8 @@ function openFatura(ref) {
   const porCat = {};
   for (const g of itens) porCat[g.cat] = (porCat[g.cat] || 0) + g.valor;
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
-  openSheet(`<div class="fat-topo">${cartaoImg(c, 'lg')}<div><h3>Fatura de ${MONTHS[+key.slice(5) - 1].toLowerCase()}${key.slice(0, 4) !== hojeKey().slice(0, 4) ? ' de ' + key.slice(0, 4) : ''}</h3>
-    <p class="muted small">${escapeHtml(nomeCartao(c))}<br>Compras de ${dataCurta(f.ini)} a ${dataCurta(f.fim)} · vence ${dataCurta(f.vence)}<br>${f.paga ? ic('ok', 'ic-sm') + ' ' : ''}${status}</p></div></div>
+  openSheet(`<div class="fat-topo">${cartaoImg(c, 'lg')}<div><h3>Fatura de ${nomeFatura(f)}</h3>
+    <p class="muted small">${escapeHtml(nomeCartao(c))}<br>Compras de ${dataCurta(f.ini)} a ${dataCurta(f.fim)} · vence ${dataCurta(f.vence)}<br>${f.paga ? ic('ok', 'ic-sm') + ' ' : ''}${status}</p>${f.paga ? `<button type="button" class="btn small ghost" data-despagar="${id}|${f.fim}">Desfazer pagamento</button>` : ''}</div></div>
     <div class="meta-num"><b class="num">${moneyHtml(f.valor, { compacto: true })}</b> <span class="muted">${nCompras(f)}</span></div>
     ${cats.length > 1 ? `<div class="fat-cats">${cats.slice(0, 6).map(([cat, v]) => { const k = catById(cat); return `<span class="chip">${badge(k, 'xs')}${escapeHtml(k.nome)} <b class="sensivel">${money(v)}</b></span>`; }).join('')}</div>` : ''}
     ${itens.length ? `<ul class="ops fat-itens">${itens.map(g => { const k = catById(g.cat); return `<li><button type="button" class="op-l" data-g="${g.id}">${badge(k, 'xs')}<span class="fat-item">${escapeHtml(g.desc)}<small>${dataCurta(g.data)} · ${escapeHtml(k.nome)}${g.data > hoje ? ' · a cobrar' : ''}</small></span><b class="num sensivel">${money(g.valor)}</b></button></li>`; }).join('')}</ul>` : '<p class="muted small">Nenhuma compra no crédito nesta fatura.</p>'}
@@ -828,11 +833,7 @@ function openFatura(ref) {
       if (action === 'prox') setTimeout(() => openFatura(`${id}|${shiftMonth(key, 1)}`), 250);
     });
   $$('#sheetForm [data-g]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(() => openExpense(b.dataset.g), 250); });
-}
-// fatura marcada como paga, com "desfazer" (tocou em pagar sem querer)
-function linhaPaga(f, aberta = false) {
-  const id = idCartao(f.cartao);
-  return `<div class="fat-l ok"><span class="fat-ok" role="button" tabindex="0" data-fatura="${id}|${f.key}">${ic('ok', 'ic-sm')}<span>Fatura de ${MONTHS[+f.key.slice(5) - 1]} paga${aberta ? ' antes de fechar' : ''}<small>${money(f.paga.valor)} em ${dataCurta(f.paga.data)}</small></span></span><button type="button" class="btn small ghost" data-despagar="${id}|${f.fim}">Desfazer</button></div>`;
+  $$('#sheetForm [data-despagar]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(() => desfazerPagamento(b.dataset.despagar), 250); });
 }
 // lançamento que saiu da caixinha do cartão junto com o pagamento (guardado em gId; nos antigos, procura pela descrição e data)
 function saidaDoPagamento(p, c) {
@@ -877,7 +878,7 @@ function openPagarFatura(f) {
   const c = f.cartao, reserva = reservaDe(c);
   const guardado = reserva ? saldoDe(reserva) : 0;
   openSheet(`<h3 class="cc-h">${cartaoImg(c)}<span>Paguei a fatura<small>${escapeHtml(nomeCartao(c))}</small></span></h3>
-    <p class="muted small">Fatura que fecha em ${dataCurta(f.fim)} (compras de ${dataCurta(f.ini)} a ${dataCurta(f.fim)}): <b>${money(f.valor)}</b>.<br>As compras já contaram como gasto quando você anotou — pagar a fatura <b>não conta de novo</b>.</p>
+    <p class="muted small">Fatura de ${nomeFatura(f)}, que fecha em ${dataCurta(f.fim)} (compras de ${dataCurta(f.ini)} a ${dataCurta(f.fim)}): <b>${money(f.valor)}</b>.<br>As compras já contaram como gasto quando você anotou — pagar a fatura <b>não conta de novo</b>.</p>
     <div class="field"><label>Quanto pagou (R$)</label><input name="valor" inputmode="decimal" value="${String(f.valor.toFixed(2)).replace('.', ',')}" required></div>
     ${guardado > 0 ? `<label class="check"><input type="checkbox" name="tirar" checked> Tirar da caixinha do cartão (tem ${money(guardado)})</label>` : ''}
     <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Confirmar</button></div></div>`,
@@ -887,7 +888,7 @@ function openPagarFatura(f) {
       const hoje = isoDate(new Date());
       c.pagas = c.pagas || {};
       let g = null;
-      if (fd.get('tirar') && guardado > 0) g = lancarInterno({ desc: `Pagamento da fatura de ${MONTHS[+f.key.slice(5) - 1]}`, valor: Math.min(v, guardado), data: hoje, cat: reserva, resgate: true });
+      if (fd.get('tirar') && guardado > 0) g = lancarInterno({ desc: `Pagamento da fatura de ${nomeFatura(f)}`, valor: Math.min(v, guardado), data: hoje, cat: reserva, resgate: true });
       c.pagas[f.fim] = { valor: v, data: hoje, ts: Date.now(), ...(g ? { gId: g.id } : {}) };
       save(); render();
       toast(`Fatura paga${g ? ` · ${money(g.valor)} saíram da caixinha do cartão` : ''}`, 'desfazer', () => { delete c.pagas[f.fim]; if (g) state.gastos = state.gastos.filter(x => x !== g); save(); render(); });
@@ -906,12 +907,12 @@ function renderCartaoAjustes() {
   $$('[data-editcc]', el).forEach(b => b.onclick = () => openCartao(b.dataset.editcc));
   $$('[data-despagar]', el).forEach(b => b.onclick = () => desfazerPagamento(b.dataset.despagar));
 }
-// últimos pagamentos de fatura de todos os cartões (para desfazer um marcado sem querer)
+// Histórico de faturas pagas de todos os cartões (é aqui que dá para desfazer um "paguei" marcado sem querer)
 function pagasHtml() {
-  const l = cartoes().flatMap(c => Object.entries(c.pagas || {}).filter(([, p]) => p).map(([fim, p]) => ({ c, fim, p }))).sort((a, b) => b.fim.localeCompare(a.fim)).slice(0, 6);
+  const l = cartoes().flatMap(c => Object.entries(c.pagas || {}).filter(([, p]) => p).map(([fim, p]) => ({ c, fim, p }))).sort((a, b) => b.fim.localeCompare(a.fim)).slice(0, 12);
   if (!l.length) return '';
   const varios = cartoes().length > 1;
-  return `<div class="rotulo">Faturas marcadas como pagas</div><ul class="ops">${l.map(({ c, fim, p }) => `<li><span>${varios ? escapeHtml(nomeCartao(c)) + ': f' : 'F'}atura que fechou em ${dataCurta(fim)}/${fim.slice(2, 4)}<small>${money(p.valor)} pagos em ${dataCurta(p.data)}</small></span><button type="button" class="btn small ghost" data-despagar="${idCartao(c)}|${fim}">Desfazer</button></li>`).join('')}</ul>`;
+  return `<div class="rotulo">Histórico de faturas pagas</div><ul class="ops">${l.map(({ c, fim, p }) => { const f = cicloFatura(fim.slice(0, 7), c); return `<li><span>${varios ? escapeHtml(nomeCartao(c)) + ': f' : 'F'}atura de ${nomeFatura(f)}<small>${money(p.valor)} pagos em ${dataCurta(p.data)} · fechou ${dataCurta(fim)}</small></span><button type="button" class="btn small ghost" data-despagar="${idCartao(c)}|${fim}">Desfazer</button></li>`; }).join('')}</ul>`;
 }
 // Criar ou editar um cartão (id null = novo)
 function openCartao(id) {

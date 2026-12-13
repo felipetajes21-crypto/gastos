@@ -577,10 +577,6 @@
   .cc-c-pe { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 2px; font-size: .8125rem; font-weight: 650; opacity: .9; }
   .cc-c-pe span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cc-c-num { letter-spacing: .06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cc-cartao .fat-l.ok { padding: 0 4px 0 12px; border-radius: 14px; background: rgb(255 255 255 / .14); font-size: .8125rem; }
-  .cc-cartao .fat-l.ok span, .cc-cartao .fat-l small { color: inherit; }
-  .cc-cartao .fat-l small { opacity: .78; }
-  .cc-cartao .fat-l .btn { color: inherit; border-color: color-mix(in srgb, currentColor 35%, transparent); background: transparent; }
   .cc-caixa { margin: 8px 4px 0; padding: 12px 14px; border-radius: var(--r-md, 16px); background: var(--surface); border: 1px solid var(--line); }
   .cc-caixa-t { display: flex; align-items: baseline; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--ink-2); }
   .cc-caixa-t b { margin-left: auto; color: var(--ink); }
@@ -854,6 +850,9 @@
 /* ───────────────────────── GRÁFICOS + MOVIMENTO ───────────────────────── */
 @layer movimento {
   .chart { position: relative; min-height: 150px; }
+  .chart.rola { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 4px; }
+  .rola-dica { margin: 4px 0 0; }
+  .fat-topo .btn { margin-top: 8px; }
   .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
   .chart text { fill: var(--muted); font-size: 0.6875rem; font-family: var(--font); font-weight: 600; font-variant-numeric: tabular-nums; }
   .chart text.lbl { fill: var(--ink-2); font-weight: 700; }

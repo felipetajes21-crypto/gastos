@@ -1,6 +1,6 @@
 /* Gastos · mercado.js: pesquisar qualquer ação, FII, ETF ou BDR da B3 (ou criptomoeda) e ver preço, gráfico e proventos. */
 'use strict';
-VERSOES_JS.mercado = '51';
+VERSOES_JS.mercado = '52';
 
 // Fontes (todas grátis, sem chave):
 //  - precos/<TICKER>.json: histórico de fechamentos montado pelo robô (scripts/precos.py) com os arquivos da B3;

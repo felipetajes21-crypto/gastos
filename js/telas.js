@@ -1,6 +1,6 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '51';
+VERSOES_JS.telas = '52';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
@@ -158,24 +158,33 @@ function bindPizza(el) {
 
 function renderFuturo(el) {
   const hoje = hojeKey();
-  const meses = [...Array(6)].map((_, i) => previsaoMes(shiftMonth(hoje, i + 1)));
   const futurasParcelas = state.gastos.filter(g => g.data.slice(0, 7) > hoje && tipoOf(g) === 'gasto');
+  // vai até o mês da última parcela (no mínimo 6 meses; no máximo 5 anos, para não ficar infinito)
+  const ultimaKey = futurasParcelas.reduce((m, g) => g.data.slice(0, 7) > m ? g.data.slice(0, 7) : m, hoje);
+  const nMeses = Math.min(60, Math.max(6, (+ultimaKey.slice(0, 4) - +hoje.slice(0, 4)) * 12 + (+ultimaKey.slice(5) - +hoje.slice(5))));
+  const meses = [...Array(nMeses)].map((_, i) => previsaoMes(shiftMonth(hoje, i + 1)));
   const temFixo = meses.some(m => m.fixos);
   if (!futurasParcelas.length && !temFixo) { el.hidden = true; return; }
   el.hidden = false;
   const restante = sum(futurasParcelas);
   const fim = futurasParcelas.reduce((m, g) => g.data > m ? g.data : m, '');
   const series = [{ name: 'Parcelas', cls: 's7', values: meses.map(m => m.parcelas) }];
+  // com muitos meses o gráfico fica mais largo e rola para o lado
+  const larg = el.clientWidth ? el.clientWidth - 40 : 320, W = Math.max(larg, nMeses * 54), rola = W > larg;
+  const rot = m => monthName(m.key, true) + (m.key.slice(0, 4) !== hoje.slice(0, 4) && m.key.slice(5) === '01' ? '/' + m.key.slice(2, 4) : '');
   if (temFixo) series.push({ name: 'Fixos (previsto)', cls: 's4', values: meses.map(m => m.fixos) });
   el.innerHTML = `<div class="card-head"><h2>${ic('parcelas')}A pagar nos próximos meses</h2></div>
     ${restante ? `<p class="muted small" style="margin:-6px 0 10px">Faltam <b>${money(restante)}</b> em parcelas${fim ? ` · a última é em ${monthName(fim.slice(0, 7), true)}/${fim.slice(2, 4)}` : ''}.</p>` : ''}
-    <div class="chart">${temFixo
-      ? legendHtml(series) + multiLineChart(series, meses.map(m => monthName(m.key, true)), meses.map(m => monthName(m.key)), { width: el.clientWidth ? el.clientWidth - 40 : 320, titulo: 'A pagar nos próximos meses' })
-      : lineChart(meses.map(m => m.total), meses.map(m => monthName(m.key, true)), meses.map(m => [monthName(m.key), m.total]), { width: el.clientWidth ? el.clientWidth - 40 : 320, valueLabels: true, cor: 's7' })}</div>
+    ${temFixo ? legendHtml(series) : ''}<div class="chart${rola ? ' rola' : ''}"${rola ? ' tabindex="0" aria-label="Gráfico, arraste para o lado para ver os outros meses"' : ''}><div style="${rola ? `width:${W}px` : ''}">${temFixo
+      ? multiLineChart(series, meses.map(rot), meses.map(m => monthName(m.key)), { width: W, titulo: 'A pagar nos próximos meses' })
+      : lineChart(meses.map(m => m.total), meses.map(rot), meses.map(m => [monthName(m.key), m.total]), { width: W, valueLabels: true, cor: 's7' })}</div></div>
+    ${rola ? `<p class="muted small rola-dica">Arraste o gráfico para o lado para ver até ${monthName(meses[meses.length - 1].key)}.</p>` : ''}
     <ul class="futuro">${meses.filter(m => m.total).map(m => {
       const partes = [m.itens.length ? `${m.itens.length} parcela${m.itens.length > 1 ? 's' : ''}` : '', m.fixos ? `${money(m.fixos)} em fixos` : ''].filter(Boolean).join(' · ');
       return `<li><button type="button" data-mes="${m.key}"><span><b>${monthName(m.key)}</b><small>${partes}</small></span><span class="num">${moneyHtml(m.total, { compacto: true })}${ic('dir', 'ic-sm')}</span></button></li>`;
     }).join('')}</ul>`;
+  const rolar = $('.chart.rola', el);
+  if (rolar) rolar.addEventListener('scroll', () => { $('#tooltip').hidden = true; }, { passive: true });
   $$('[data-mes]', el).forEach(b => b.onclick = () => { ui.month = b.dataset.mes; go('home'); render(); scrollTo({ top: 0, behavior: 'smooth' }); });
   bindTips();
 }
