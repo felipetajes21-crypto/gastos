@@ -498,6 +498,7 @@
 
   /* Cartão de crédito (Início) */
   #cartaoCard { padding: 18px 20px; }
+  #cartaoCard.cc-wrap { padding: 0; }
   .fat-linhas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
   .fat-l { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 650; }
   .fat-l small { display: block; color: var(--muted); font-size: var(--t-mini); font-weight: 500; }
@@ -821,7 +822,7 @@
   body.rapido .rapido-head { display: flex; justify-content: space-between; align-items: center; margin: 2px 4px 10px; font-size: 1rem; }
   body.rapido .rapido-ok:not([hidden]) { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--in-soft); color: var(--in-ink); font-weight: 700; }
   body.rapido .topbar, body.rapido .tabbar, body.rapido #quickHint, body.rapido .demo-bar,
-  body.rapido #view-home > .card, body.rapido #view-home > .mini-cards { display: none !important; }
+  body.rapido #view-home > .card, body.rapido #view-home > .cc-wrap, body.rapido #view-home > .mini-cards { display: none !important; }
   body.rapido main { padding-top: 12px; padding-bottom: 12px; }
   body.rapido { padding-bottom: 0; }
 

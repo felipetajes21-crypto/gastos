@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '50';
+VERSOES_JS.inicio = '51';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".

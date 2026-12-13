@@ -1,6 +1,6 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '50';
+VERSOES_JS.telas = '51';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
