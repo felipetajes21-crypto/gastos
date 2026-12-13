@@ -504,6 +504,15 @@
   .fat-l b { font-size: 1.125rem; font-weight: 800; letter-spacing: -.02em; }
   .fat-l.fechada b { color: var(--ink); }
   .fat-l.ok span { display: inline-flex; gap: 6px; align-items: center; color: var(--in-ink); }
+  .fat-l .fat-ok > span { display: block; }
+  .fat-l .btn { flex: none; }
+  button.fat-l { width: 100%; min-height: 48px; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-align: left; padding: 0; cursor: pointer; }
+  .fat-ok[role=button] { cursor: pointer; min-height: 48px; }
+  .fat-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+  .fat-cats .chip { font-size: var(--t-mini); min-height: 32px; padding: 4px 10px 4px 4px; }
+  .fat-cats .chip b { font-weight: 700; margin-left: 2px; }
+  .fat-itens .op-l { justify-content: flex-start; }
+  .fat-itens .fat-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fat-botoes { margin-top: 12px; }
   .fat-botoes .btn { flex: 1; }
   .chips-valor { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }

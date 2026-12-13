@@ -25,10 +25,12 @@ const br = s => s.split('-').reverse().join('/');
 const diasAtras = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - n));
 const diasFrente = n => iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n));
 
+// último pregão (a B3 não abre no fim de semana; o robô só procura o arquivo de dias úteis)
+const pregao = (() => { const d = new Date(hoje); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); return d; })();
 // ── arquivos falsos no formato das fontes
 // COTAHIST: linhas de largura fixa (245 colunas)
 const linha = (bdi, tick, nome, esp, preco, isin) => {
-  let l = `01${iso(hoje).replace(/-/g, '')}${bdi}${tick.padEnd(12)}010${nome.padEnd(12)}${esp.padEnd(10)}${''.padEnd(3)}${'R$'.padEnd(4)}`;
+  let l = `01${iso(pregao).replace(/-/g, '')}${bdi}${tick.padEnd(12)}010${nome.padEnd(12)}${esp.padEnd(10)}${''.padEnd(3)}${'R$'.padEnd(4)}`;
   l += '0'.repeat(13 * 4) + String(Math.round(preco * 100)).padStart(13, '0');
   l = l.padEnd(170, '0') + String(Math.round(preco * 1e6) * (tick === 'PETR4' ? 9 : 1)).padStart(18, '0');   // volume
   l = l.padEnd(230, '0') + isin + '100';
@@ -44,8 +46,8 @@ const ativosB3 = [
   ['02', 'TAEE4', 'TAESA', 'PN      N2', 12.9, 'BRTAEEACNPR6'],
   ['02', 'TAEE11', 'TAESA', 'UNT     N2', 38.89, 'BRTAEECDAM10'],
 ];
-const cab = '00COTAHIST.2026BOVESPA ' + iso(hoje).replace(/-/g, '');
-fs.writeFileSync(path.join(FIX, `COTAHIST_D${pad(hoje.getDate())}${pad(hoje.getMonth() + 1)}${hoje.getFullYear()}.TXT`), [cab, ...ativosB3.map(a => linha(...a)), '99COTAHIST'].join('\n'), 'latin1');
+const cab = '00COTAHIST.2026BOVESPA ' + iso(pregao).replace(/-/g, '');
+fs.writeFileSync(path.join(FIX, `COTAHIST_D${pad(pregao.getDate())}${pad(pregao.getMonth() + 1)}${pregao.getFullYear()}.TXT`), [cab, ...ativosB3.map(a => linha(...a)), '99COTAHIST'].join('\n'), 'latin1');
 fs.writeFileSync(path.join(FIX, 'hoje.txt'), iso(hoje));
 // brapi: preço do pregão (PETR4 caiu hoje) e nomes completos
 fs.writeFileSync(path.join(FIX, 'brapi.json'), JSON.stringify({ stocks: [
