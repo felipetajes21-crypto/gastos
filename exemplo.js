@@ -57,7 +57,7 @@
       orcamentos: { mercado: 900, comida: 450, transporte: 650, lazer: 250, moradia: 1300, contas: 320, saude: 350, assinaturas: 80, compras: 400, beleza: 100 },
       caixinhas: [{ id: 'cx-viagem', tipo: 'invest', caixinha: true, nome: 'Viagem', emoji: '✈️', objetivo: 3000, palavras: ['viagem'] }],
       metaInvest: 800,
-      cartao: { nome: 'Nubank', banco: 'nubank', final: '7421', fecha: 25, vence: 5, auto: false },
+      cartao: { nome: 'Nubank', banco: 'nubank', final: '7421', limite: 4500, bandeira: 'master', fecha: 25, vence: 5, auto: false },
     };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = dadosExemplo;

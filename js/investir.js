@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '49';
+VERSOES_JS.investir = '50';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -686,6 +686,8 @@ const CORES_CC = {
   roxo: ['Roxo', '#A78BFA', '#5B21B6', '#fff'],
   rosa: ['Rosa', '#F9A8D4', '#BE185D', '#fff'],
 };
+const BANDEIRAS = { visa: 'Visa', master: 'Mastercard', elo: 'Elo', amex: 'Amex', hiper: 'Hipercard' };
+const bandeiraHtml = c => c && BANDEIRAS[c.bandeira] ? `<span class="cc-band cc-band-${c.bandeira}">${BANDEIRAS[c.bandeira]}</span>` : '';
 function cartoes() { return state.cartao ? [state.cartao, ...(state.cartoesExtra || [])] : []; }
 const idCartao = c => (c && c.id) || 'c1';   // o principal das versões antigas não tem id
 const cartaoById = id => cartoes().find(c => idCartao(c) === (id || 'c1')) || state.cartao || null;
@@ -705,7 +707,7 @@ function coresCartao(c) {
 function cartaoImg(c, tam = 'sm') {
   const [c1, c2, ink] = coresCartao(c), b = bancoDe(c);
   const rot = b === 'outro' ? ((c && c.nome) || 'Cartão') : BANCOS[b][0];
-  return `<span class="cc-img cc-${tam}" style="--cc1:${c1};--cc2:${c2};--cc-ink:${ink}" aria-hidden="true">${tam === 'xs' ? '' : `<span class="cc-banco">${escapeHtml(rot)}</span>`}<span class="cc-chip"></span>${tam === 'lg' ? `<span class="cc-nome">${escapeHtml(nomeCartao(c))}</span><span class="cc-num">•••• ${escapeHtml((c && c.final) || '0000')}</span>` : ''}</span>`;
+  return `<span class="cc-img cc-${tam} cc-b-${b}${c && c.cor ? ' cc-cor-' + c.cor : ''}" style="--cc1:${c1};--cc2:${c2};--cc-ink:${ink}" aria-hidden="true"><span class="cc-dec"></span>${tam === 'xs' ? '' : `<span class="cc-banco">${escapeHtml(rot)}</span>`}<span class="cc-chip"></span>${tam === 'lg' ? `<span class="cc-nome">${c && c.final ? `•••• ${escapeHtml(c.final)}` : escapeHtml(nomeCartao(c))}</span>${bandeiraHtml(c)}` : ''}</span>`;
 }
 // "ifood 45 nubank", "uber 20 no inter": acha o cartão pelo nome (n = palavras normalizadas do texto)
 const LIGA_CARTAO = ['no', 'na', 'pelo', 'pela', 'cartao', 'credito', 'com', 'do', 'da'];
@@ -747,24 +749,41 @@ function faturas(c = state.cartao) {
   const abertaKey = new Date().getDate() <= Math.min(F, daysInMonth(mk)) ? mk : shiftMonth(mk, 1);
   return { aberta: cicloFatura(abertaKey, c), fechada: cicloFatura(shiftMonth(abertaKey, -1), c) };
 }
+// Quanto do limite está usado: compras no crédito ainda não pagas (fatura fechada em aberto, a aberta
+// e as parcelas futuras). Faturas mais antigas que a fechada contam como pagas.
+function limiteUsado(c) {
+  const { aberta, fechada } = faturas(c), id = idCartao(c);
+  let ini = fechada.ini;
+  if (fechada.paga) ini = aberta.ini;
+  if (fechada.paga && aberta.paga) { const d = parseISO(aberta.fim); ini = isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)); }
+  const usado = state.gastos.filter(g => g.metodo === 'credito' && tipoOf(g) === 'gasto' && g.data >= ini && idCartao(cartaoById(g.cartao)) === id).reduce((s, g) => s + g.valor, 0);
+  return Math.round(usado * 100) / 100;
+}
+// O quadrado do cartão no Início: o próprio cartão, com a fatura e o limite que sobra
 function cartaoBloco(c) {
   const id = idCartao(c), { aberta, fechada } = faturas(c);
   const pendente = fechada.valor > 0 && !fechada.paga ? fechada : null;
   const aPagar = (pendente ? pendente.valor : 0) + (aberta.paga ? 0 : aberta.valor);
   const dias = Math.max(0, Math.round((parseISO(aberta.fim) - parseISO(isoDate(new Date()))) / 864e5));
+  const [c1, c2, ink] = coresCartao(c), b = bancoDe(c);
   const reserva = reservaDe(c);
   const guardado = reserva ? saldoDe(reserva) : 0;
   const falta = Math.max(0, Math.round((aPagar - guardado) * 100) / 100);
-  return `<div class="cc-bloco" data-cc="${id}"><div class="card-head"><h2 class="cc-h">${cartaoImg(c)}<span>${escapeHtml(nomeCartao(c))}${c.final ? `<small>final ${escapeHtml(c.final)}</small>` : ''}</span></h2><button type="button" class="link" data-pagar="${id}">paguei a fatura</button></div>
-    <div class="fat-linhas">
-      ${pendente ? `<button type="button" class="fat-l fechada" data-fatura="${id}|${pendente.key}"><span>Fatura fechada<small>vence ${dataCurta(pendente.vence)} · ${nCompras(pendente)}</small></span><b class="num">${moneyHtml(pendente.valor, { compacto: true })}</b></button>` : fechada.paga ? linhaPaga(fechada) : ''}
-      ${aberta.paga ? linhaPaga(aberta, true) : `<button type="button" class="fat-l" data-fatura="${id}|${aberta.key}"><span>Fatura aberta<small>fecha ${dataCurta(aberta.fim)}${dias ? ` · em ${dias} dia${dias > 1 ? 's' : ''}` : ' · hoje'} · ${nCompras(aberta)}</small></span><b class="num">${moneyHtml(aberta.valor, { compacto: true })}</b></button>`}
-    </div>
-    ${reserva ? `<p class="muted small" style="margin:0 0 4px">Guardado na caixinha do cartão</p><div class="meta-num"><b class="num">${moneyHtml(guardado, { compacto: true })}</b> <span class="sensivel">de ${money(aPagar)}</span></div>
+  const lim = +c.limite || 0, usado = lim ? limiteUsado(c) : 0, livre = Math.round((lim - usado) * 100) / 100;
+  const pctUso = lim ? Math.max(0, Math.min(100, usado / lim * 100)) : 0;
+  const cartao = `<div class="cc-cartao cc-b-${b}${c.cor ? ' cc-cor-' + c.cor : ''}" style="--cc1:${c1};--cc2:${c2};--cc-ink:${ink}"><span class="cc-dec" aria-hidden="true"></span>
+    <div class="cc-c-topo"><span class="cc-c-banco">${escapeHtml(b === 'outro' ? nomeCartao(c) : BANCOS[b][0])}</span><button type="button" class="cc-c-pagar" data-pagar="${id}">Paguei a fatura</button></div>
+    <span class="cc-c-chip" aria-hidden="true"></span>
+    ${aberta.paga ? linhaPaga(aberta, true) : `<button type="button" class="cc-c-fatura" data-fatura="${id}|${aberta.key}"><small>Fatura aberta · fecha ${dataCurta(aberta.fim)}${dias ? ` · em ${dias} dia${dias > 1 ? 's' : ''}` : ' · hoje'}</small><b class="num sensivel">${moneyHtml(aberta.valor, { compacto: true })}</b><small>${nCompras(aberta)} · vence ${dataCurta(aberta.vence)}</small></button>`}
+    ${pendente ? `<button type="button" class="cc-c-linha" data-fatura="${id}|${pendente.key}"><span>Fechada · vence ${dataCurta(pendente.vence)}</span><b class="num sensivel">${money(pendente.valor)}</b></button>` : fechada.paga ? linhaPaga(fechada) : ''}
+    ${lim ? `<div class="cc-c-limite"><div class="cc-c-lim-t"><span>Limite disponível</span><b class="num sensivel">${livre < 0 ? '−' : ''}${money(Math.abs(livre))}</b></div><div class="cc-c-barra" role="img" aria-label="${Math.round(pctUso)}% do limite usado"><div style="width:${pctUso}%"></div></div><small>usado ${money(usado)} de ${money(lim)}</small></div>`
+      : `<button type="button" class="cc-c-linha cc-c-semlim" data-editcc="${id}"><span>Colocar o limite do cartão</span>${ic('mais', 'ic-sm')}</button>`}
+    <div class="cc-c-pe"><span>${escapeHtml(nomeCartao(c))}${c.final ? ` <span class="cc-c-num">•••• ${escapeHtml(c.final)}</span>` : ''}</span>${bandeiraHtml(c)}</div>
+  </div>`;
+  const caixa = reserva ? `<div class="cc-caixa"><div class="cc-caixa-t"><span>Guardado para a fatura</span><b class="num sensivel">${money(guardado)}</b><small class="sensivel">${aPagar === 0 ? 'nada a pagar agora' : falta === 0 ? 'cobre tudo' : `falta ${money(falta)}`}</small></div>
       <div class="meta-barra"><div class="meta-fill ${falta === 0 && aPagar > 0 ? 'ok' : ''}" style="width:${aPagar ? Math.min(100, guardado / aPagar * 100) : 0}%"></div></div>
-      <p class="small meta-txt">${aPagar === 0 ? 'Nada a pagar por enquanto.' : falta === 0 ? ic('ok', 'ic-sm') + ' Tudo guardado para pagar a fatura.' : `Falta guardar <b>${money(falta)}</b>.`}</p>
-      <div class="row fat-botoes"><button type="button" class="btn small solid" data-guardar="${id}" data-falta="${falta}">${ic('mais', 'ic-sm')}Guardar na caixinha</button>${guardado > 0 ? `<button type="button" class="btn small" data-tirar="${id}">${ic('menos', 'ic-sm')}Tirar</button>` : ''}</div>`
-      : cartoes().length === 1 ? `<p class="muted small" style="margin:8px 0 0">Dica: em <b>Ajustes → Cartões</b>, ligue a <b>caixinha do cartão</b> para ir guardando o dinheiro da fatura.</p>` : ''}</div>`;
+      <div class="row fat-botoes"><button type="button" class="btn small" data-guardar="${id}" data-falta="${falta}">${ic('mais', 'ic-sm')}Guardar</button>${guardado > 0 ? `<button type="button" class="btn small ghost" data-tirar="${id}">${ic('menos', 'ic-sm')}Tirar</button>` : ''}</div></div>` : '';
+  return `<div class="cc-bloco" data-cc="${id}">${cartao}${caixa}</div>`;
 }
 function renderCartao() {
   const el = $('#cartaoCard');
@@ -772,7 +791,9 @@ function renderCartao() {
   const cs = cartoes();
   if (!cs.length) { el.hidden = true; return; }
   el.hidden = false;
+  el.classList.remove('card'); el.classList.add('cc-wrap');   // o quadrado é o próprio cartão
   el.innerHTML = cs.map(cartaoBloco).join('');
+  $$('[data-editcc]', el).forEach(b => b.onclick = () => openCartao(b.dataset.editcc));
   $$('[data-pagar]', el).forEach(b => b.onclick = () => {
     const c = cartaoById(b.dataset.pagar), { aberta, fechada } = faturas(c);
     openPagarFatura(fechada.valor > 0 && !fechada.paga ? fechada : aberta);
@@ -878,7 +899,7 @@ function renderCartaoAjustes() {
   if (!el) return;
   const cs = cartoes();
   el.innerHTML = cs.length
-    ? `<ul class="ops cc-lista">${cs.map(c => `<li><button type="button" class="op-l" data-editcc="${idCartao(c)}">${cartaoImg(c)}<span class="fat-item">${escapeHtml(nomeCartao(c))}${c.final ? ` · final ${escapeHtml(c.final)}` : ''}<small>fecha dia ${c.fecha} · vence dia ${c.vence}${reservaDe(c) ? ' · com caixinha' : ''}${c.auto ? ' · guarda cada compra' : ''}</small></span>${ic('editar', 'ic-sm')}</button></li>`).join('')}</ul>
+    ? `<ul class="ops cc-lista">${cs.map(c => `<li><button type="button" class="op-l" data-editcc="${idCartao(c)}">${cartaoImg(c)}<span class="fat-item">${escapeHtml(nomeCartao(c))}${c.final ? ` · final ${escapeHtml(c.final)}` : ''}<small>${c.limite ? `limite ${money(c.limite)} · ` : ''}fecha dia ${c.fecha} · vence dia ${c.vence}${reservaDe(c) ? ' · com caixinha' : ''}${c.auto ? ' · guarda cada compra' : ''}</small></span>${ic('editar', 'ic-sm')}</button></li>`).join('')}</ul>
       ${pagasHtml()}<button type="button" class="btn" id="cartaoNovo">${ic('mais', 'ic-sm')}Adicionar outro cartão</button>`
     : `<p class="muted small">Coloque o banco e o dia em que a fatura fecha e vence. As compras no crédito vão somando na fatura, e você pode ir guardando o dinheiro numa <b>caixinha do cartão</b> (rende, mas não conta como investimento). Na hora de pagar, é só tocar em <b>Paguei a fatura</b>. Dá para ter mais de um cartão.</p><button type="button" class="btn solid" id="cartaoNovo">Configurar cartão</button>`;
   $('#cartaoNovo').onclick = () => openCartao(null);
@@ -906,6 +927,9 @@ function openCartao(id) {
     <div class="cc-cores" role="radiogroup" aria-label="Cor do cartão">${Object.entries(CORES_CC).map(([k, v]) => `<label title="${v ? v[0] : 'Cor do banco'}"><input type="radio" name="cor" value="${k}" ${(c.cor || 'banco') === k ? 'checked' : ''}><span class="cc-cor" style="${v ? `--cc1:${v[1]};--cc2:${v[2]}` : ''}" data-cor="${k}"></span><span class="sr-only">${v ? v[0] : 'Cor do banco'}</span></label>`).join('')}</div>
     <div class="field-row"><div class="field"><label for="ccNome">Nome</label><input id="ccNome" name="nome" value="${escapeHtml(c.nome || '')}" placeholder="${escapeHtml(BANCOS[b0][0])}" maxlength="30"></div>
     <div class="field"><label for="ccFinal">Final (opcional)</label><input id="ccFinal" name="final" value="${escapeHtml(c.final || '')}" inputmode="numeric" maxlength="4" placeholder="1234"></div></div>
+    <div class="rotulo">Bandeira</div>
+    <div class="chips-escolha" role="radiogroup" aria-label="Bandeira"><label class="chip"><input type="radio" name="bandeira" value="" ${c.bandeira ? '' : 'checked'}>Nenhuma</label>${Object.entries(BANDEIRAS).map(([k, v]) => `<label class="chip"><input type="radio" name="bandeira" value="${k}" ${c.bandeira === k ? 'checked' : ''}>${v}</label>`).join('')}</div>
+    <div class="field"><label for="ccLim">Limite do cartão (R$, opcional)</label><input id="ccLim" name="limite" inputmode="decimal" value="${c.limite ? String(c.limite.toFixed(2)).replace('.', ',') : ''}" placeholder="ex.: 5.000"></div>
     <div class="field-row"><div class="field"><label>Fatura fecha dia</label><input name="fecha" type="number" min="1" max="31" value="${c.fecha}" required></div>
     <div class="field"><label>Vence dia</label><input name="vence" type="number" min="1" max="31" value="${c.vence}" required></div></div>
     <label class="check"><input type="checkbox" name="reserva" ${(!existente && !state.cartao) || c.reserva ? 'checked' : ''}> Ter uma caixinha para guardar o dinheiro da fatura</label>
@@ -922,6 +946,10 @@ function openCartao(id) {
       const novo = { ...c, id: existente ? idCartao(c) : principal ? 'c1' : 'c' + uid().slice(0, 6), nome, banco, fecha, vence, auto: !!fd.get('auto') && !!fd.get('reserva'), pagas: c.pagas || {} };
       if (cor === 'banco') delete novo.cor; else novo.cor = cor;
       if (final) novo.final = final; else delete novo.final;
+      const band = String(fd.get('bandeira') || '');
+      if (BANDEIRAS[band]) novo.bandeira = band; else delete novo.bandeira;
+      const limite = parseAmount(String(fd.get('limite') || '').trim());
+      if (limite > 0) novo.limite = limite; else delete novo.limite;
       if (fd.get('reserva')) {
         // a do principal é a "Caixinha do cartão" de sempre; as dos outros levam o nome do cartão
         let cat = principal ? state.categorias.find(x => x.reserva && !x.cartaoId) : state.categorias.find(x => x.reserva && x.cartaoId === novo.id);
@@ -946,7 +974,7 @@ function openCartao(id) {
     const fd = new FormData(form), banco = String(fd.get('banco') || 'outro');
     const nome = String(fd.get('nome') || '').trim() || (banco === 'outro' ? 'Cartão de crédito' : BANCOS[banco][0]);
     const cor = String(fd.get('cor') || 'banco');
-    $('#ccPrev').innerHTML = cartaoImg({ banco, nome, final: String(fd.get('final') || '').replace(/\D/g, '').slice(-4), ...(cor !== 'banco' ? { cor } : {}) }, 'lg');
+    $('#ccPrev').innerHTML = cartaoImg({ banco, nome, final: String(fd.get('final') || '').replace(/\D/g, '').slice(-4), bandeira: String(fd.get('bandeira') || ''), ...(cor !== 'banco' ? { cor } : {}) }, 'lg');
     $('#ccNome').placeholder = banco === 'outro' ? 'ex.: Cartão da loja' : BANCOS[banco][0];
     const cb = $('.cc-cor[data-cor=banco]', form);
     if (cb) { const b = BANCOS[banco]; cb.style.setProperty('--cc1', b[1]); cb.style.setProperty('--cc2', b[2]); }
