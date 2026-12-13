@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '48';
+VERSOES_JS.ajustes = '49';
 
 // ── Ajustes
 function renderSettings() {
@@ -87,6 +87,7 @@ function openExpense(id) {
   // categorias em grade de badges: as do mesmo tipo primeiro
   const ordem = [t0, ...Object.keys(TIPOS).filter(t => t !== t0)];
   const grade = ordem.map(t => `<span class="tipo-t">${TIPOS[t].plural}</span>` + sortedCats(t).map(c => `<label><input type="radio" name="cat" value="${c.id}" ${c.id === g.cat ? 'checked' : ''}>${badge(c)}<span>${escapeHtml(c.nome)}</span></label>`).join('')).join('');
+  const cs = typeof cartoes === 'function' ? cartoes() : [];
   const metodos = [['', 'Nenhuma', 'x'], ...Object.entries(METHODS).map(([k, m]) => [k, m.nome, ICONE_METODO[k]])];
   openSheet(`<h3>${ic('editar')}Editar ${TIPOS[t0].nome.toLowerCase()}</h3>
     <div class="valor-grande"><span>R$</span><input name="valor" inputmode="numeric" value="${g.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" aria-label="Valor em reais" required data-moeda></div>
@@ -102,6 +103,7 @@ function openExpense(id) {
     </div>
     <div class="rotulo">Forma de pagamento</div>
     <div class="chips-escolha" role="radiogroup" aria-label="Forma de pagamento">${metodos.map(([k, nome, i]) => `<label class="chip"><input type="radio" name="metodo" value="${k}" ${(g.metodo || '') === k ? 'checked' : ''}>${ic(i, 'ic-sm')}${nome}</label>`).join('')}</div>
+    ${cs.length > 1 ? `<div class="chips-escolha" id="ccEscolha" role="radiogroup" aria-label="Cartão" ${g.metodo === 'credito' ? '' : 'hidden'}>${cs.map(c => `<label class="chip"><input type="radio" name="cartao" value="${idCartao(c)}" ${idCartao(cartaoById(g.cartao)) === idCartao(c) ? 'checked' : ''}>${cartaoImg(c, 'xs')}${escapeHtml(nomeCartao(c))}</label>`).join('')}</div>` : ''}
     ${g.titulo || isTesouroCat(g.cat) ? `<div class="field-row"><div class="field"><label>Título do Tesouro</label><input name="titulo" list="tesNomes" value="${escapeHtml(g.titulo || '')}" placeholder="ex.: Tesouro IPCA+ 2035"><datalist id="tesNomes">${(TESOURO ? TESOURO.titulos : []).map(t => `<option value="${escapeHtml(t.nome)}">`).join('')}</datalist></div><div class="field"><label>Taxa da compra (%)</label><input name="taxa" inputmode="decimal" value="${g.taxa != null ? String(g.taxa).replace('.', ',') : ''}" placeholder="ex.: 13,45"></div></div><div class="field-row"><div class="field"><label>Cotas</label><input name="cotas" inputmode="decimal" value="${g.cotas ? String(g.cotas).replace('.', ',') : ''}" placeholder="opcional"></div><div class="field"><label>Preço por cota</label><input name="pu" inputmode="decimal" value="${g.pu ? String(g.pu).replace('.', ',') : ''}" placeholder="opcional"></div></div>` : ''}
     <label class="check" id="resgateRow" ${t0 === 'invest' ? '' : 'hidden'}><input type="checkbox" name="resgate" ${g.resgate ? 'checked' : ''}> É um resgate (tirei dinheiro do investimento)</label>
     <div class="field"><label for="fNota">Notas</label><textarea id="fNota" name="nota" placeholder="opcional">${escapeHtml(g.nota || '')}</textarea></div>
@@ -120,6 +122,11 @@ function openExpense(id) {
       if (!valor) { toast('Valor inválido'); return false; }
       const newCat = fd.get('cat'), oldCat = g.cat, oldValor = g.valor, oldData = g.data;
       Object.assign(g, { desc: fd.get('desc').trim(), valor, data: fd.get('data'), cat: newCat, metodo: fd.get('metodo'), nota: fd.get('nota').trim() });
+      // cartão da compra (vale para todas as parcelas)
+      for (const x of g.grupo ? state.gastos.filter(y => y.grupo === g.grupo) : [g]) {
+        if (g.metodo === 'credito' && fd.get('cartao') && fd.get('cartao') !== idCartao(state.cartao)) x.cartao = String(fd.get('cartao'));
+        else if (g.metodo !== 'credito' || fd.get('cartao')) delete x.cartao;
+      }
       if (g.auto === 'provento' && g.prov) g.prov.manual = true;   // editou o provento: o app não mexe mais nele
       if (tipoCat(catById(newCat)) === 'invest' && fd.get('resgate')) g.resgate = true; else delete g.resgate;
       if (fd.has('titulo')) {
@@ -138,6 +145,8 @@ function openExpense(id) {
     });
   const form = $('#sheetForm');
   $$('input[name=cat]', form).forEach(r => r.onchange = () => { $('#resgateRow').hidden = tipoCat(catById(r.value)) !== 'invest'; });
+  const ccEsc = $('#ccEscolha', form);
+  if (ccEsc) $$('input[name=metodo]', form).forEach(r => r.addEventListener('change', () => { ccEsc.hidden = r.value !== 'credito'; }));
   const dataIn = $('input[name=data]', form);
   $$('input[name=quando]', form).forEach(r => r.onchange = () => {
     dataIn.hidden = r.value !== 'outra';

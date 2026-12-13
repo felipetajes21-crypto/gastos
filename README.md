@@ -70,9 +70,10 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 ### Caixinhas e cartão de crédito
 
 - **Caixinhas separadas:** em **Investir → + → Caixinha** crie quantas quiser (Viagem, Celular…). Rendem igual à caixinha principal, podem ter um **objetivo** com barra de progresso, e dá para **mover** dinheiro entre elas (não conta como investir nem tirar). Para guardar direto: `guardei 50 na caixinha viagem`.
-- **Cartão de crédito:** em **Ajustes → Cartão** informe o dia em que a fatura fecha e vence. Compras com “crédito”/“cartão” somam na **fatura aberta** (aparece no Início, com a fatura fechada e o vencimento).
+- **Cartões de crédito:** em **Ajustes → Cartões** escolha o banco (o app desenha o cartão com as cores dele: Nubank, Inter, Itaú, Bradesco, Santander, Banco do Brasil, Caixa, C6, PicPay, Mercado Pago e outros), a cor (preto, prata, dourado…), o final e os dias em que a fatura fecha e vence. Dá para ter **mais de um cartão**. Compras com “crédito”/“cartão” somam na **fatura aberta** do cartão principal; com o nome do cartão vão para ele (`ifood 45 no inter`, `uber 20 nubank`). Na edição da compra dá para trocar o cartão.
+- **Ver a fatura:** toque na fatura (fechada, aberta ou paga) para ver as compras dela, o total por categoria e as faturas anteriores.
 - **Caixinha do cartão:** guarde ali o dinheiro da fatura (ou ligue o **guardar automático** de cada compra no crédito). Ela rende, mas **não conta como investimento** — a compra já contou como gasto, então nada é contado duas vezes.
-- **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo.
+- **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo. Marcou sem querer? Toque em **Desfazer** na fatura paga (ou em Ajustes → Cartões).
 
 ### Saldo em conta
 

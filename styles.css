@@ -511,8 +511,46 @@
   .fat-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
   .fat-cats .chip { font-size: var(--t-mini); min-height: 32px; padding: 4px 10px 4px 4px; }
   .fat-cats .chip b { font-weight: 700; margin-left: 2px; }
-  .fat-itens .op-l { justify-content: flex-start; }
-  .fat-itens .fat-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fat-itens .op-l, .cc-lista .op-l { justify-content: flex-start; }
+  .fat-itens .fat-item, .cc-lista .fat-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Desenho do cartão de crédito (cores do banco, chip, nome) */
+  .cc-img { position: relative; display: inline-block; flex: none; aspect-ratio: 1.586; border-radius: 6px; background: linear-gradient(135deg, var(--cc1), var(--cc2)); color: var(--cc-ink, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / .25), inset 0 0 0 1px rgb(255 255 255 / .12); overflow: hidden; vertical-align: middle; }
+  .cc-img::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 80% at 100% 0, rgb(255 255 255 / .22), transparent 55%); pointer-events: none; }
+  .cc-chip { position: absolute; left: 12%; top: 40%; width: 18%; height: 22%; border-radius: 2px; background: linear-gradient(135deg, #F3D98B, #C9A24B); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .25); }
+  .cc-banco { position: absolute; left: 9%; top: 8%; right: 8%; font-weight: 800; letter-spacing: -.01em; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-xs { width: 26px; border-radius: 4px; }
+  .cc-xs .cc-chip { top: 38%; width: 22%; height: 26%; }
+  .cc-sm { width: 46px; border-radius: 6px; }
+  .cc-sm .cc-banco { font-size: 7px; }
+  .cc-sm .cc-chip { top: 46%; }
+  .cc-lg { width: min(220px, 62vw); border-radius: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .28), inset 0 0 0 1px rgb(255 255 255 / .14); }
+  .cc-lg .cc-banco { font-size: 1rem; top: 11%; }
+  .cc-lg .cc-chip { top: 38%; width: 15%; height: 19%; border-radius: 4px; }
+  .cc-nome { position: absolute; left: 9%; bottom: 10%; right: 40%; font-size: .75rem; font-weight: 650; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-num { position: absolute; right: 8%; bottom: 10%; font-size: .75rem; font-weight: 600; letter-spacing: .04em; opacity: .85; font-variant-numeric: tabular-nums; }
+  .chip .cc-xs { margin-right: 2px; }
+  .cc-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .cc-h > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-h small { display: block; font-size: var(--t-mini); font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .cc-bloco + .cc-bloco { margin-top: var(--e4, 16px); padding-top: var(--e4, 16px); border-top: 1px solid var(--line); }
+  .fat-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .fat-topo .cc-lg { width: 108px; border-radius: 9px; }
+  .fat-topo .cc-lg .cc-banco { font-size: .6875rem; }
+  .fat-topo .cc-lg .cc-nome, .fat-topo .cc-lg .cc-num { font-size: .5rem; }
+  .fat-topo h3 { margin: 0 0 2px; }
+  .fat-topo p { margin: 0; }
+  .cc-preview { display: flex; justify-content: center; margin: 2px 0 14px; }
+  .cc-bancos { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin: 0 0 14px; max-height: 196px; overflow: auto; padding: 2px; }
+  .cc-bancos label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 4px; border-radius: 14px; border: 1px solid transparent; font-size: 0.6875rem; font-weight: 600; color: var(--ink-2); text-align: center; line-height: 1.15; cursor: pointer; }
+  .cc-bancos .cc-xs { width: 40px; border-radius: 5px; }
+  .cc-bancos input, .cc-cores input { position: absolute; opacity: 0; pointer-events: none; }
+  .cc-bancos label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); }
+  .cc-bancos label:has(input:focus-visible), .cc-cores label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+  .cc-cores { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; }
+  .cc-cores label { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; }
+  .cc-cor { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--cc1, #888), var(--cc2, #444)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+  .cc-cores label:has(input:checked) .cc-cor { box-shadow: 0 0 0 2px var(--surface, #111), 0 0 0 4px var(--accent); }
+  .cc-lista .op-l .ic { color: var(--muted); flex: none; }
   .fat-botoes { margin-top: 12px; }
   .fat-botoes .btn { flex: 1; }
   .chips-valor { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }

@@ -1,6 +1,6 @@
 /* Gastos · extras.js: PIN, backup, orçamento geral, recorrências, próximos 30 dias, filtros, retrospectiva e tabelas. */
 'use strict';
-VERSOES_JS.extras = '48';
+VERSOES_JS.extras = '49';
 
 // ───────────────────────── Segurança: bloqueio com PIN ─────────────────────────
 // O PIN nunca é guardado: só um hash PBKDF2 (SHA-256, 150 mil voltas) com sal aleatório, neste aparelho.
@@ -236,8 +236,8 @@ function proximos30() {
     ev.push({ data: g.data, desc: g.desc, valor: g.valor, cat: catById(g.cat), tipo: 'gasto', tag: g.grupo ? 'parcela' : 'agendado' });
   }
   if (temCartao) {
-    const { aberta, fechada } = faturas();
-    for (const f of [fechada, aberta]) if (f.valor > 0 && !f.paga && f.vence >= h0 && f.vence <= fim) ev.push({ data: f.vence, desc: `Fatura ${state.cartao.nome || 'do cartão'}`, valor: f.valor, cat: { emoji: '💳', id: 'cartao-reserva' }, tipo: 'gasto', tag: f === aberta ? 'fatura aberta' : 'fatura fechada' });
+    for (const cc of cartoes()) { const { aberta, fechada } = faturas(cc);
+    for (const f of [fechada, aberta]) if (f.valor > 0 && !f.paga && f.vence >= h0 && f.vence <= fim) ev.push({ data: f.vence, desc: `Fatura ${cc.nome || 'do cartão'}`, valor: f.valor, cat: { emoji: '💳', id: 'cartao-reserva' }, tipo: 'gasto', tag: f === aberta ? 'fatura aberta' : 'fatura fechada' }); }
   }
   return ev.sort((a, b) => a.data.localeCompare(b.data));
 }

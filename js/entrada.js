@@ -1,6 +1,6 @@
 /* Gastos · entrada.js: Entrada rápida (prévia, vários lançamentos) e microfone. */
 'use strict';
-VERSOES_JS.entrada = '48';
+VERSOES_JS.entrada = '49';
 
 // ───────────────────────── Entrada rápida ─────────────────────────
 // a linha de exemplos embaixo da caixa some depois dos primeiros lançamentos
@@ -55,7 +55,7 @@ function updatePreview() {
   if (p.parcelas > 1 && p.valor && tipo === 'gasto') parts.push(`<span class="chip">${ic('parcelas', 'ic-sm')} ${p.parcelas}× de ${money(p.valor / p.parcelas)}</span>`);
   parts.push(`<button type="button" class="chip" id="previewCat" title="Trocar categoria">${badge(c, 'xs')}${escapeHtml(c.nome)} ${ic('baixo', 'ic-sm seta')}</button>`);
   parts.push(`<span class="chip">${ic('calendario', 'ic-sm')} ${relDay(p.data)}</span>`);
-  if (p.metodo) parts.push(`<span class="chip">${ic(ICONE_METODO[p.metodo], 'ic-sm')} ${METHODS[p.metodo].nome}</span>`);
+  if (p.metodo) parts.push(chipMetodo(p));
   if (tipo === 'invest' && !isTesouroCat(pending.cat)) {
     const r = p.rend || catRend(pending.cat);
     if (r.ind !== 'nenhum' && !p.resgate) parts.push(`<span class="chip">${ic('investir', 'ic-sm')} ${escapeHtml(rendTexto(r, false))}</span>`);
@@ -91,7 +91,7 @@ function renderMulti(items) {
     const chips = [`<span class="chip value ${tipo}">${p.valor ? (tipo === 'entrada' ? '+' : '') + money(p.valor) : 'sem valor'}</span>`,
       `<button type="button" class="chip" data-mcat="${k}">${badge(c, 'xs')}${escapeHtml(c.nome)} ${ic('baixo', 'ic-sm seta')}</button>`];
     if (p.data !== isoDate(new Date())) chips.push(`<span class="chip">${ic('calendario', 'ic-sm')} ${relDay(p.data)}</span>`);
-    if (p.metodo) chips.push(`<span class="chip">${ic(ICONE_METODO[p.metodo], 'ic-sm')} ${METHODS[p.metodo].nome}</span>`);
+    if (p.metodo) chips.push(chipMetodo(p));
     if (p.parcelas > 1 && tipo === 'gasto') chips.push(`<span class="chip">${ic('parcelas', 'ic-sm')} ${p.parcelas}×</span>`);
     if (p.desc) chips.push(`<span class="chip">“${escapeHtml(p.desc)}”</span>`);
     return `<div class="multi-row" data-row="${k}">${chips.join('')}</div>`;
@@ -195,15 +195,22 @@ function submitQuick(e) {
   input.focus();
 }
 
+// forma de pagamento na prévia; no crédito com mais de um cartão (ou o nome dele no texto), mostra qual
+function chipMetodo(p) {
+  const cs = p.metodo === 'credito' && typeof cartoes === 'function' ? cartoes() : [];
+  if (cs.length && (p.cartao || cs.length > 1)) { const c = cartaoById(p.cartao); return `<span class="chip">${cartaoImg(c, 'xs')} ${escapeHtml(nomeCartao(c))}</span>`; }
+  return `<span class="chip">${ic(ICONE_METODO[p.metodo], 'ic-sm')} ${METHODS[p.metodo].nome}</span>`;
+}
 // Salva um lançamento já interpretado (usado pela entrada rápida, uma ou várias linhas)
 function commitEntry(text, p, cat) {
   const desc = p.desc || catById(cat).nome;
   const tipo = tipoCat(catById(cat)) || 'gasto';
   const resgate = tipo === 'invest' && !!p.resgate;
   const tTes = tipo === 'invest' && isTesouroCat(cat) ? matchTitulo(text) : null;
-  const created = addExpense({ desc: tTes ? tTes.nome : desc, valor: p.valor, data: p.data, cat, metodo: p.metodo, parcelas: tipo === 'gasto' ? p.parcelas : 1, resgate });
-  if (tipo === 'gasto' && p.metodo === 'credito' && state.cartao && state.cartao.auto && state.cartao.reserva && catsOf('invest').some(c => c.id === state.cartao.reserva)) {
-    created.push(lancarInterno({ desc: `Guardado para a fatura: ${desc}`, valor: p.valor, data: isoDate(new Date()), cat: state.cartao.reserva, auto: true }));
+  const created = addExpense({ desc: tTes ? tTes.nome : desc, valor: p.valor, data: p.data, cat, metodo: p.metodo, parcelas: tipo === 'gasto' ? p.parcelas : 1, resgate, cartao: p.cartao });
+  const cc = p.metodo === 'credito' && typeof cartaoById === 'function' ? cartaoById(p.cartao) : null;
+  if (tipo === 'gasto' && cc && cc.auto && reservaDe(cc)) {
+    created.push(lancarInterno({ desc: `Guardado para a fatura: ${desc}`, valor: p.valor, data: isoDate(new Date()), cat: cc.reserva, auto: true }));
     save();
   }
   if (tipo === 'invest' && !resgate && !isTesouroCat(cat) && p.rend) {

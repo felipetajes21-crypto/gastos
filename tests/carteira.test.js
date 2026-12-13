@@ -231,5 +231,29 @@ conferir('quantidade com muitas casas; "1.000" continua mil', appC.parseQtd('0,0
 const rc = appC.lancarOrdemTexto(oc1);
 conferir('lança a compra de cripto', rc && rc.g.ativo.t === 'BTC' && rc.g.valor === 4800 && appC.posicaoCarteira('cart-c').lista.find(a => a.t === 'BTC').q === 0.011, JSON.stringify(rc && rc.g));
 
+// ── Vários cartões: cada compra no crédito vai para a fatura do seu cartão
+const st3 = base.freshState();
+st3.cartao = { nome: 'Nubank', banco: 'nubank', fecha: 25, vence: 5, pagas: {} };
+st3.cartoesExtra = [{ id: 'cx1', nome: 'Inter', banco: 'inter', fecha: 25, vence: 5, pagas: {} }];
+st3.conta = { valor: 1000, data: diasAtras(40), ts: 0 };
+st3.gastos = [
+  { id: 'k1', desc: 'Mercado', valor: 100, data: diasAtras(1), cat: 'mercado', metodo: 'credito', criado: 1 },
+  { id: 'k2', desc: 'Ifood', valor: 40, data: diasAtras(1), cat: 'restaurante', metodo: 'credito', cartao: 'cx1', criado: 2 },
+];
+const appK = carregar(st3);
+const sK = appK.__estado();
+const fN = appK.faturas(sK.cartao), fI = appK.faturas(sK.cartoesExtra[0]);
+const somaF = f => [f.aberta, f.fechada].reduce((t, x) => t + x.valor, 0);
+conferir('compra sem cartão vai para o principal; com cartão, para o dele', somaF(fN) === 100 && somaF(fI) === 40, `${somaF(fN)} ${somaF(fI)}`);
+const pk = appK.parseText('ifood 45 no inter');
+conferir('"ifood 45 no inter": crédito no Inter, sem o nome na descrição', pk.metodo === 'credito' && pk.cartao === 'cx1' && pk.desc === 'Ifood', JSON.stringify(pk));
+const pk2 = appK.parseText('uber 20 nubank');
+conferir('"uber 20 nubank": crédito no principal', pk2.metodo === 'credito' && pk2.cartao === 'c1' && pk2.desc === 'Uber', JSON.stringify(pk2));
+conferir('"inter" sem "no" na frente não vira cartão (palavra comum)', !appK.parseText('curso inter 200').cartao && !appK.parseText('caixa de som 80').cartao);
+conferir('cada cartão tem a sua cor', appK.bancoDe(sK.cartao) === 'nubank' && appK.bancoDe(sK.cartoesExtra[0]) === 'inter' && appK.bancoDe({ nome: 'Meu Itaú Click' }) === 'itau');
+const contaK0 = appK.saldoContaEm(iso(hoje));
+sK.cartoesExtra[0].pagas[fI.fechada.fim] = { valor: 40, data: iso(hoje), ts: Date.now() };
+conferir('fatura paga de outro cartão também sai da conta', perto(appK.saldoContaEm(iso(hoje)), contaK0 - 40));
+
 console.log(`\ncarteira: ${ok} ok, ${falhas} falha(s)`);
 process.exitCode = falhas ? 1 : 0;

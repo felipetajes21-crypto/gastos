@@ -1,6 +1,6 @@
 /* Gastos · leitor.js: Leitor de texto e voz: números por extenso, valor, data, parcelas, forma de pagamento e categoria. */
 'use strict';
-VERSOES_JS.leitor = '48';
+VERSOES_JS.leitor = '49';
 
 // ───────────────────────── Fala → texto ─────────────────────────
 // Transforma o jeito que se fala ("gastei vinte e três reais no uber ontem",
@@ -271,6 +271,9 @@ function parseText(text) {
       }
     }
   }
+  // Cartão pelo nome ("ifood 45 nubank", "uber 20 no inter"): crédito nesse cartão
+  const cc = typeof cartaoNoTexto === 'function' && typeof state !== 'undefined' && state ? cartaoNoTexto(n, keep) : null;
+  if (cc) { out.metodo = 'credito'; out.cartao = cc; }
   // "ifood" deve ficar na descrição mesmo que exista "ifood beneficios"
   // Parcelas: 3x, 10x
   n.forEach((t, i) => { const m = t.match(/^(\d{1,2})x$/); if (m && +m[1] > 1) { out.parcelas = +m[1]; keep[i] = false; if (n[i - 1] === 'em') keep[i - 1] = false; } });
@@ -328,7 +331,7 @@ function parseText(text) {
 
   let desc = tokens.filter((_, i) => keep[i]).join(' ').replace(/^(no|na|em|de|da|do|com|o|a|os|as|um|uma)\s+/i, '').trim();
   // "R$275 cartão" sozinho = pagamento da fatura, não forma de pagamento
-  if (!desc && out.metodo === 'credito') { desc = tokens.filter((_, i) => !keep[i] && /^cart/i.test(n[i])).join(' ') || 'Cartão'; out.metodo = ''; }
+  if (!desc && out.metodo === 'credito') { desc = tokens.filter((_, i) => !keep[i] && /^cart/i.test(n[i])).join(' ') || 'Cartão'; out.metodo = ''; delete out.cartao; }
   out.desc = desc ? desc[0].toUpperCase() + desc.slice(1) : '';
   return out;
 }
@@ -387,7 +390,7 @@ function learn(desc, cat, oldCat) {
 }
 
 // ───────────────────────── Operações ─────────────────────────
-function addExpense({ desc, valor, data, cat, metodo, parcelas = 1, nota = '', resgate = false }) {
+function addExpense({ desc, valor, data, cat, metodo, parcelas = 1, nota = '', resgate = false, cartao = null }) {
   const created = [];
   const group = parcelas > 1 ? uid() : undefined;
   const base = parseISO(data);
@@ -399,6 +402,7 @@ function addExpense({ desc, valor, data, cat, metodo, parcelas = 1, nota = '', r
     const g = { id: uid(), desc: parcelas > 1 ? `${desc} (${k + 1}/${parcelas})` : desc, valor: v, data: isoDate(d), cat, metodo, nota, criado: Date.now() };
     if (group) g.grupo = group;
     if (resgate) g.resgate = true;
+    if (cartao && metodo === 'credito') g.cartao = cartao;
     state.gastos.push(g);
     created.push(g);
   }

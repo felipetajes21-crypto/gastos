@@ -1,6 +1,6 @@
 /* Gastos · carteira.js: saldo em conta e carteira de ações (ações, FIIs, ETFs e BDRs da B3). */
 'use strict';
-VERSOES_JS.carteira = '48';
+VERSOES_JS.carteira = '49';
 
 // ───────────────────────── Saldo em conta ─────────────────────────
 // Você informa quanto tem na conta em um momento (state.conta = { valor, data, ts }).
@@ -19,8 +19,7 @@ function efeitoNaConta(g) {
 function movimentosConta() {
   const out = [];
   for (const g of state.gastos) { const v = efeitoNaConta(g); if (v) out.push({ data: g.data, criado: g.criado || 0, v }); }
-  const pagas = state.cartao && state.cartao.pagas;
-  if (pagas) for (const p of Object.values(pagas)) if (p && +p.valor) out.push({ data: p.data, criado: p.ts || 0, v: -p.valor });
+  for (const c of typeof cartoes === 'function' ? cartoes() : [state.cartao].filter(Boolean)) for (const p of Object.values(c.pagas || {})) if (p && +p.valor) out.push({ data: p.data, criado: p.ts || 0, v: -p.valor });
   return out;
 }
 // Saldo no fim do dia `dia` (yyyy-mm-dd). O valor informado já inclui tudo o que aconteceu até aquele
