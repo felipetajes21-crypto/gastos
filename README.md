@@ -36,6 +36,16 @@ Toque no microfone ao lado da caixa e fale normalmente. O app transforma a fala 
 - O microfone continua ouvindo enquanto você fala (pode fazer pausas) e desliga sozinho uns segundos depois.
 - Opcional (vem desligado): o app confirma em voz alta o que salvou (**Ajustes → Voz**).
 
+### Foto da nota 📷
+
+Toque na **câmera** ao lado do microfone e tire uma foto da notinha (ou escolha da galeria). O app lê a nota **no próprio celular, sem internet e sem pagar nada**, e já preenche:
+
+- **onde** foi (nome da loja), o **total** (o “valor a pagar”, já com desconto), a **data**, a **forma de pagamento** (crédito, débito, Pix, dinheiro, vale) e as **parcelas**;
+- a **categoria**, pelo nome da loja ou pelos itens (arroz, feijão… → Mercado);
+- a lista de **itens** da nota, que pode ficar guardada nas notas do gasto.
+
+Confira e toque em **Adicionar**. Serve para cupom fiscal (NFC-e) e comprovante da maquininha. No app Android novo o leitor é o do próprio Android (melhor com foto torta ou com sombra) e a câmera abre direto; no navegador e no app antigo ele usa um leitor que vem junto com o site (`vendor/ocr`, ≈5 MB, baixado só na primeira vez).
+
 ### Entradas e investimentos
 
 O app também registra o que **entra** e o que você **investe**. O tipo é detectado pelo texto (ou escolha em **Gasto · Entrada · Investir**, logo abaixo da caixa):
@@ -64,6 +74,7 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 - **Análise → Gastos por mês:** os meses anteriores e os próximos num gráfico só; os que ainda não chegaram aparecem tracejados com o que você já tem para pagar (parcelas + fixos). Toque num ponto para abrir o mês.
 - **Início → Por categoria:** rosca com as 5 maiores categorias do mês, cada uma na sua cor.
 - **Análise → A pagar nos próximos meses:** detalhe mês a mês, quanto falta pagar e quando termina a última parcela. Vai até o mês da última parcela (arraste o gráfico para o lado quando são muitos meses).
+- **Antecipar parcelas:** abra uma parcela (no Extrato) ou toque em **Antecipar parcelas** em “A pagar nos próximos meses”. Escolha quantas (o app antecipa as últimas, como o banco) e quanto vai pagar com o desconto. Elas saem dos próximos meses e entram na fatura aberta do cartão (sem cartão, contam como pagas hoje). Errou? **Desfazer** no aviso ou abrindo a parcela antecipada.
 - A seta **›** do topo vai até os meses futuros: lá aparece **“A pagar em dezembro”** com as parcelas e os fixos previstos.
 
 
@@ -163,6 +174,7 @@ O APK (`android/`) só abre o site por dentro, então as mudanças do site chega
 
 - **Widget:** em 4x1, a caixa “Digite o gasto…” e o microfone, transparente. Esticado para 4x2, vira um cartão com o **gasto do mês** (mostra “R$ ••••” se o app tiver PIN ou valores ocultos).
 - **Compras detectadas:** com o acesso às notificações ligado, a compra ou o Pix que o banco avisa vira um aviso e entra na caixa **“compras para confirmar”** no Início: confirme ou ignore com um toque. Lê Nubank, Inter, C6, Itaú, Bradesco, Santander, Mercado Pago, PicPay e Pix recebido. Em **Ajustes → Avisos de compra → Apps ignorados** você escolhe de quais apps ele não lê nada. Tudo fica no celular.
+- **Foto da nota:** a câmera abre direto e o texto é lido pelo leitor do próprio Android (ML Kit, grátis e offline).
 - **Digital** para desbloquear (com PIN criado), **backup automático semanal** em `Download/Gastos/gastos-backup-automatico.json`, aviso de **orçamento** como notificação, barras do sistema na cor do tema, ícone e tela de abertura do app.
 
 Tudo isso só aparece se o APK instalado tiver o recurso: o site novo funciona no APK antigo sem erro. O APK é compilado pelo GitHub (`.github/workflows/android.yml`) e publicado em `releases/download/app/gastos.apk` a cada mudança em `android/` na `main`; o teste do leitor de notificações (`android/app/src/test/.../CompraParserTest.java`) roda antes.
@@ -192,6 +204,8 @@ node tests/versoes.test.js    a versão é a mesma em todos os arquivos
 node tests/historico.test.js  rendimento dia a dia com o histórico do CDI/Selic (robô com dados falsos)
 node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato da B3), carteira, proventos, saldo em conta, “já tenho”, ordem e cripto
 node tests/precos.test.js     robô do histórico de preços (anos + dias, desdobramento, fator de cotação, cache)
+node tests/nota.test.js      foto da nota: total, loja, data, pagamento, parcelas e itens de cupons e comprovantes
+node tests/antecipar.test.js antecipar parcelas (as últimas, com desconto) e desfazer
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px
@@ -211,7 +225,8 @@ js/                   lógica, em scripts comuns carregados nesta ordem:
   investir.js         Tesouro, rentabilidade, IR/IOF, caixinhas e cartão
   carteira.js         saldo em conta, carteira de ações e cripto, cotações e proventos
   mercado.js          pesquisar ativo (B3 e cripto), tela do ativo e gráfico de preço
-  ajustes.js          Ajustes, folhas de edição, importar/exportar, navegação
+  ajustes.js          Ajustes, folhas de edição, antecipar parcelas, importar/exportar, navegação
+  nota.js             foto da nota: lê o texto da foto e vira gasto
   extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
   inicio.js           boas-vindas, modo exemplo e inicialização
 app.js                só recarrega uma tela antiga que ainda peça o arquivo único
@@ -219,6 +234,7 @@ exemplo.js            dados fictícios do “Ver com dados de exemplo”
 sw.js                 funcionamento offline (rede primeiro, cache de reserva)
 manifest.webmanifest  instalação como app
 icons/  fonts/        ícones do app e fonte Manrope
+vendor/ocr/           leitor de texto da foto da nota (Tesseract.js, Apache 2.0)
 tests/                testes (Node + Playwright)
 docs/redesign/        comparações de antes e depois
 ```

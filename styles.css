@@ -1211,3 +1211,5 @@
 .antecipada { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--surface-2); font-size: .875rem; font-weight: 650; }
 .antecipada > span { flex: 1; }
 .antecipada small { display: block; color: var(--muted); font-weight: 500; }
+.antecipa-qtd input { appearance: textfield; -moz-appearance: textfield; }
+.antecipa-qtd input::-webkit-inner-spin-button, .antecipa-qtd input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
