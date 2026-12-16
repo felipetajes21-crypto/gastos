@@ -55,6 +55,11 @@
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <!-- lê as notificações dos bancos para achar compras (só com permissão do usuário) -->
+        <!-- baixa o leitor de texto (ML Kit) junto com o app, pela loja do Google -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
         <!-- a câmera salva a foto da nota aqui (só este app lê) -->
         <provider
             android:name="androidx.core.content.FileProvider"
