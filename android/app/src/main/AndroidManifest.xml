@@ -17,6 +17,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- câmera para a foto da nota (não precisa de permissão: quem tira a foto é o app de câmera) -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <application
@@ -51,6 +55,17 @@
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <!-- lê as notificações dos bancos para achar compras (só com permissão do usuário) -->
+        <!-- a câmera salva a foto da nota aqui (só este app lê) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fotos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/fotos" />
+        </provider>
+
         <service
             android:name=".BancoListener"
             android:exported="true"

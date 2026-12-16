@@ -113,6 +113,7 @@ function init() {
   seguirIndicador();
   $('#quickForm').addEventListener('submit', submitQuick);
   $('#micBtn').onclick = toggleMic;
+  $('#fotoBtn').onclick = escolherFotoNota;
   // carrossel dos gráficos do mês: bolinhas acompanham o arrasto e levam ao gráfico
   const car = $('#diaCarrossel');
   if (car) {

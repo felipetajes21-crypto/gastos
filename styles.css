@@ -1187,3 +1187,17 @@
   .organizando .pos-val { display: none; }
   .ic.cima { transform: rotate(180deg); }
 }
+
+/* Foto da nota */
+.nota-lendo { padding: 8px 0 4px; }
+.nota-barra { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.nota-barra > div { height: 100%; width: 3%; border-radius: inherit; background: var(--grad); transition: width .3s ease; }
+.nota-topo { display: flex; gap: 12px; align-items: center; margin: 0 0 6px; }
+.nota-topo img { width: 64px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+.nota-topo p { margin: 0; }
+.nota-itens, .nota-texto { margin: 10px 0; }
+.nota-itens summary, .nota-texto summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 650; color: var(--ink-2); }
+.nota-itens ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.nota-itens li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--line); font-size: .875rem; }
+.nota-itens li b { white-space: nowrap; }
+.nota-texto pre { white-space: pre-wrap; font-size: .75rem; max-height: 220px; overflow: auto; background: var(--surface-2); padding: 10px; border-radius: 10px; margin: 0; }

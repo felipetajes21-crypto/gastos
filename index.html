@@ -26,6 +26,7 @@
     <symbol id="i-analise" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><rect x="5" y="11" width="3.5" height="6.5" rx="1"/><rect x="10.25" y="5.5" width="3.5" height="12" rx="1"/><rect x="15.5" y="13.5" width="3.5" height="4" rx="1"/></symbol>
     <symbol id="i-investir" viewBox="0 0 24 24"><path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5"/><path d="M15 7.5h5.5V13"/></symbol>
     <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 6.5h9M18 6.5h2M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15.5" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></symbol>
+    <symbol id="i-foto" viewBox="0 0 24 24"><path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h1.7l1.5-2h5.6l1.5 2H18a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><circle cx="12" cy="12.8" r="3.6"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></symbol>
     <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -118,6 +119,7 @@
         <form class="quick" id="quickForm" autocomplete="off">
           <label for="quickInput" class="sr-only">Novo lançamento</label>
           <input id="quickInput" enterkeyhint="done" placeholder="Digite ou fale um gasto…" autocomplete="off">
+          <button type="button" class="mic" id="fotoBtn" aria-label="Foto da nota" title="Foto da nota"><svg class="ic" aria-hidden="true"><use href="#i-foto"/></svg></button>
           <button type="button" class="mic" id="micBtn" aria-label="Falar o lançamento" aria-pressed="false" title="Falar"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
           <button type="submit" class="primary" aria-label="Adicionar"><svg class="ic" aria-hidden="true"><use href="#i-enviar"/></svg></button>
         </form>
@@ -128,7 +130,7 @@
         </div>
         <button type="button" class="mic-stop" id="micStop" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-parar"/></svg>Ouvindo… toque para parar</button>
         <div class="preview" id="preview" hidden></div>
-        <div class="hint" id="quickHint">Digite como falaria: <b>mercado 87,90</b> · <b>uber 23 pix</b> · <b>tênis 300 3x</b> · <b>recebi mesada 300</b></div>
+        <div class="hint" id="quickHint">Digite como falaria: <b>mercado 87,90</b> · <b>uber 23 pix</b> · <b>tênis 300 3x</b> · <b>recebi mesada 300</b> · ou tire <b>foto da nota</b></div>
       </div>
 
       <div class="mini-cards" id="stats"></div>
@@ -394,6 +396,7 @@
   <script src="js/carteira.js"></script>
   <script src="js/mercado.js"></script>
   <script src="js/ajustes.js"></script>
+  <script src="js/nota.js"></script>
   <script src="js/extras.js"></script>
   <script src="js/inicio.js"></script>
 </body>

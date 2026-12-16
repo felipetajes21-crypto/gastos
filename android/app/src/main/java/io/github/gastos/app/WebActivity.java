@@ -2,6 +2,7 @@ package io.github.gastos.app;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -9,7 +10,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
@@ -20,6 +24,7 @@ import android.os.CancellationSignal;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -35,7 +40,18 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.io.File;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +72,8 @@ public abstract class WebActivity extends Activity {
     protected WebView web;
     private FrameLayout raiz;
     private ValueCallback<Uri[]> arquivoCallback;
+    private Uri fotoUri;               // onde a câmera salva a foto da nota
+    private TextRecognizer leitor;     // leitor de texto do próprio celular (ML Kit, offline)
 
     /** Endereço que esta tela abre. */
     protected abstract String endereco();
@@ -151,11 +169,32 @@ public abstract class WebActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (arquivoCallback != null) arquivoCallback.onReceiveValue(null);
                 arquivoCallback = cb;
+                boolean imagem = false;
+                for (String t : params.getAcceptTypes()) if (t != null && t.startsWith("image")) imagem = true;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
+                i.setType(imagem ? "image/*" : "*/*");
+                Intent escolha = Intent.createChooser(i, imagem ? "Foto da nota" : "Escolha o arquivo");
+                // "Foto da nota": além da galeria, oferece a câmera
+                fotoUri = null;
+                if (imagem) {
+                    try {
+                        File dir = new File(getCacheDir(), "fotos");
+                        dir.mkdirs();
+                        File f = new File(dir, "nota.jpg");
+                        if (f.exists()) f.delete();
+                        fotoUri = FileProvider.getUriForFile(WebActivity.this, getPackageName() + ".fotos", f);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri);
+                        cam.setClipData(ClipData.newRawUri("", fotoUri));
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        escolha.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { cam });
+                    } catch (Exception e) {
+                        fotoUri = null;
+                    }
+                }
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Escolha o arquivo"), REQ_ARQUIVO);
+                    startActivityForResult(escolha, REQ_ARQUIVO);
                 } catch (ActivityNotFoundException e) {
                     arquivoCallback = null;
                     return false;
@@ -189,6 +228,7 @@ public abstract class WebActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (leitor != null) leitor.close();
         if (web != null) {
             web.removeJavascriptInterface("Android");
             web.destroy();
@@ -207,7 +247,10 @@ public abstract class WebActivity extends Activity {
             }
             js("window.vozNativa && window.vozNativa(" + (texto == null ? "null" : JSONObject.quote(texto)) + ")");
         } else if (req == REQ_ARQUIVO && arquivoCallback != null) {
-            arquivoCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            Uri[] r = WebChromeClient.FileChooserParams.parseResult(res, data);
+            // tirou a foto com a câmera: ela está no arquivo que passamos (o resultado vem sem endereço)
+            if (r == null && res == RESULT_OK && fotoUri != null && new File(new File(getCacheDir(), "fotos"), "nota.jpg").length() > 0) r = new Uri[] { fotoUri };
+            arquivoCallback.onReceiveValue(r);
             arquivoCallback = null;
         }
     }
@@ -444,6 +487,54 @@ public abstract class WebActivity extends Activity {
 
         @JavascriptInterface
         public void notificar(String titulo, String texto) { BancoListener.notificarSimples(WebActivity.this, titulo, texto); }
+
+        /** Foto da nota (JPEG em base64): o texto volta em window.textoNativo. */
+        @JavascriptInterface
+        public void lerTexto(String base64) { runOnUiThread(() -> WebActivity.this.lerTexto(base64)); }
+    }
+
+    /**
+     * Lê o texto da foto da nota com o leitor do próprio celular (ML Kit: grátis, sem internet).
+     * Devolve para o site, em window.textoNativo, as linhas com a posição de cada uma.
+     */
+    void lerTexto(String base64) {
+        try {
+            byte[] b = Base64.decode(base64, Base64.DEFAULT);
+            Bitmap bmp = BitmapFactory.decodeByteArray(b, 0, b.length);
+            if (bmp == null) { devolverTexto(null); return; }
+            if (leitor == null) leitor = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            leitor.process(InputImage.fromBitmap(bmp, 0))
+                    .addOnSuccessListener(this::devolverTexto)
+                    .addOnFailureListener(e -> devolverTexto(null));
+        } catch (Throwable e) {
+            devolverTexto(null);
+        }
+    }
+
+    private void devolverTexto(Text texto) {
+        String json;
+        try {
+            JSONArray linhas = new JSONArray();
+            if (texto != null) {
+                for (Text.TextBlock bloco : texto.getTextBlocks()) {
+                    for (Text.Line l : bloco.getLines()) {
+                        Rect r = l.getBoundingBox();
+                        JSONObject o = new JSONObject();
+                        o.put("t", l.getText());
+                        o.put("x", r == null ? 0 : r.left);
+                        o.put("y", r == null ? 0 : r.top);
+                        o.put("w", r == null ? 0 : r.width());
+                        o.put("h", r == null ? 0 : r.height());
+                        linhas.put(o);
+                    }
+                }
+            }
+            json = new JSONObject().put("linhas", linhas).toString();
+        } catch (Exception e) {
+            json = "{\"linhas\":[]}";
+        }
+        final String resposta = json;
+        runOnUiThread(() -> js("window.textoNativo && window.textoNativo(" + JSONObject.quote(resposta) + ")"));
     }
 
     /** Só a janelinha do widget fecha; o app principal ignora. */

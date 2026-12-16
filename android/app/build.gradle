@@ -43,3 +43,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // ler o texto da foto da nota no próprio celular (grátis e sem internet; o modelo vem dentro do app)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'androidx.core:core:1.13.1'
+}
