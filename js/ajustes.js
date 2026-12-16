@@ -89,6 +89,7 @@ function openExpense(id) {
   const grade = ordem.map(t => `<span class="tipo-t">${TIPOS[t].plural}</span>` + sortedCats(t).map(c => `<label><input type="radio" name="cat" value="${c.id}" ${c.id === g.cat ? 'checked' : ''}>${badge(c)}<span>${escapeHtml(c.nome)}</span></label>`).join('')).join('');
   const cs = typeof cartoes === 'function' ? cartoes() : [];
   const metodos = [['', 'Nenhuma', 'x'], ...Object.entries(METHODS).map(([k, m]) => [k, m.nome, ICONE_METODO[k]])];
+  const nFut = g.grupo && t0 === 'gasto' ? parcelasFuturas(g.grupo).length : 0;
   openSheet(`<h3>${ic('editar')}Editar ${TIPOS[t0].nome.toLowerCase()}</h3>
     <div class="valor-grande"><span>R$</span><input name="valor" inputmode="numeric" value="${g.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}" aria-label="Valor em reais" required data-moeda></div>
     <div class="field"><label for="fDesc">Descrição</label><input id="fDesc" name="desc" value="${escapeHtml(g.desc)}" required></div>
@@ -107,6 +108,8 @@ function openExpense(id) {
     ${g.titulo || isTesouroCat(g.cat) ? `<div class="field-row"><div class="field"><label>Título do Tesouro</label><input name="titulo" list="tesNomes" value="${escapeHtml(g.titulo || '')}" placeholder="ex.: Tesouro IPCA+ 2035"><datalist id="tesNomes">${(TESOURO ? TESOURO.titulos : []).map(t => `<option value="${escapeHtml(t.nome)}">`).join('')}</datalist></div><div class="field"><label>Taxa da compra (%)</label><input name="taxa" inputmode="decimal" value="${g.taxa != null ? String(g.taxa).replace('.', ',') : ''}" placeholder="ex.: 13,45"></div></div><div class="field-row"><div class="field"><label>Cotas</label><input name="cotas" inputmode="decimal" value="${g.cotas ? String(g.cotas).replace('.', ',') : ''}" placeholder="opcional"></div><div class="field"><label>Preço por cota</label><input name="pu" inputmode="decimal" value="${g.pu ? String(g.pu).replace('.', ',') : ''}" placeholder="opcional"></div></div>` : ''}
     <label class="check" id="resgateRow" ${t0 === 'invest' ? '' : 'hidden'}><input type="checkbox" name="resgate" ${g.resgate ? 'checked' : ''}> É um resgate (tirei dinheiro do investimento)</label>
     <div class="field"><label for="fNota">Notas</label><textarea id="fNota" name="nota" placeholder="opcional">${escapeHtml(g.nota || '')}</textarea></div>
+    ${g.ant ? `<div class="antecipada">${ic('parcelas', 'ic-sm')}<span>Parcela antecipada em ${dataCurtaBr(g.ant.feita || g.data)}<small>era de ${monthName(g.ant.data.slice(0, 7), true)}/${g.ant.data.slice(2, 4)}, ${money(g.ant.valor)}</small></span><button type="button" class="btn small ghost" id="antDesfazer">Desfazer</button></div>` : ''}
+    ${nFut ? `<button type="button" class="btn antecipar-btn" id="antBtn">${ic('parcelas', 'ic-sm')}Antecipar parcelas <small>${nFut} ainda por vir</small></button>` : ''}
     <div class="sheet-actions"><button class="btn danger" value="delete">${ic('lixo', 'ic-sm')}Excluir${g.grupo ? ' parcelas' : ''}</button><div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Salvar</button></div></div>`,
     (action, fd) => {
       if (action === 'delete') {
@@ -155,6 +158,105 @@ function openExpense(id) {
   bindMoeda($('[data-moeda]', form));
   const marcada = $('input[name=cat]:checked', form);
   if (marcada) marcada.closest('label').scrollIntoView({ block: 'nearest' });
+  const ab = $('#antBtn', form), ad = $('#antDesfazer', form);
+  if (ab) ab.onclick = () => { $('#sheet').close(); setTimeout(() => openAntecipar(g.grupo), 250); };
+  if (ad) ad.onclick = () => { $('#sheet').close(); desfazerAntecipacao(g.ant.ts); };
+}
+
+// ───────────────────────── Antecipar parcelas ─────────────────────────
+const dataCurtaBr = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const mesAno = iso => `${monthName(iso.slice(0, 7), true)}/${iso.slice(2, 4)}`;
+const nomeCompra = g => String(g.desc || '').replace(/\s*\(\d+\/\d+\)$/, '');
+// Parcelas que ainda vão chegar: no cartão, as que caem depois da fatura aberta (as da fatura aberta já
+// estão cobradas); sem cartão, as de depois de hoje. Em ordem de data.
+function parcelasFuturas(grupo) {
+  const gs = state.gastos.filter(x => x.grupo === grupo && tipoOf(x) === 'gasto');
+  if (!gs.length) return [];
+  let limite = isoDate(new Date());
+  const c = gs[0].metodo === 'credito' && typeof cartaoById === 'function' ? cartaoById(gs[0].cartao) : null;
+  if (c && typeof faturas === 'function') { const f = faturas(c).aberta.fim; if (f > limite) limite = f; }
+  return gs.filter(x => x.data > limite).sort((a, b) => a.data.localeCompare(b.data));
+}
+// Antecipa as últimas "qtd" parcelas (como o banco faz): elas passam para hoje (no cartão, entram na fatura
+// aberta) e o valor fica o que você pagou, com o desconto dividido entre elas. Guarda como era, para desfazer.
+function anteciparParcelas(grupo, qtd, pago, hoje = isoDate(new Date())) {
+  const fut = parcelasFuturas(grupo);
+  const sel = fut.slice(Math.max(0, fut.length - qtd));
+  if (!sel.length) return null;
+  const total = Math.round(sel.reduce((t, x) => t + x.valor, 0) * 100) / 100;
+  const p = pago > 0 ? Math.min(Math.round(pago * 100) / 100, total) : total;
+  const ts = Date.now();
+  let resto = p;
+  sel.forEach((x, i) => {
+    const v = i === sel.length - 1 ? Math.round(resto * 100) / 100 : Math.round(x.valor * p / total * 100) / 100;
+    resto -= v;
+    x.ant = { data: x.data, valor: x.valor, ts, feita: hoje };
+    x.data = hoje;
+    x.valor = v;
+  });
+  return { sel, total, pago: p, desconto: Math.round((total - p) * 100) / 100, ts };
+}
+function desfazerAntecipacao(ts, silencioso) {
+  const gs = state.gastos.filter(x => x.ant && x.ant.ts === ts);
+  for (const x of gs) { x.data = x.ant.data; x.valor = x.ant.valor; delete x.ant; }
+  save(); render();
+  if (!silencioso && gs.length) toast(`Antecipação desfeita: ${gs.length} parcela${gs.length > 1 ? 's voltaram' : ' voltou'} para os próximos meses`);
+  return gs.length;
+}
+function openAntecipar(grupo) {
+  const fut = parcelasFuturas(grupo);
+  if (!fut.length) { toast('Não tem parcela para antecipar: as que faltam já estão na fatura aberta'); return; }
+  const n = fut.length, total = Math.round(fut.reduce((t, x) => t + x.valor, 0) * 100) / 100;
+  const c = fut[0].metodo === 'credito' && typeof cartaoById === 'function' ? cartaoById(fut[0].cartao) : null;
+  const aberta = c && typeof faturas === 'function' ? faturas(c).aberta : null;
+  const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  openSheet(`<h3>${ic('parcelas')}Antecipar parcelas</h3>
+    <p class="muted small"><b>${escapeHtml(nomeCompra(fut[0]))}</b>: falta${n > 1 ? 'm' : ''} ${n} parcela${n > 1 ? 's' : ''} (${money(total)}), de ${mesAno(fut[0].data)} até ${mesAno(fut[n - 1].data)}.</p>
+    <div class="field"><label for="aQtd">Quantas parcelas antecipar</label>
+      <div class="antecipa-qtd"><button type="button" class="btn" data-d="-1" aria-label="Menos uma">${ic('menos', 'ic-sm')}</button><input id="aQtd" name="qtd" type="number" min="1" max="${n}" value="${n}" inputmode="numeric"><button type="button" class="btn" data-d="1" aria-label="Mais uma">${ic('mais', 'ic-sm')}</button></div>
+      <small class="muted" id="aQuais"></small></div>
+    <div class="field"><label for="aPago">Quanto vai pagar por elas (R$)</label><input id="aPago" name="pago" inputmode="numeric" value="${fmt(total)}" data-moeda>
+      <small class="muted" id="aDesc">Se o banco deu desconto, coloque o valor que ele mostrou.</small></div>
+    <p class="muted small">${aberta ? `Elas saem dos próximos meses e entram na <b>fatura de ${typeof nomeFatura === 'function' ? nomeFatura(aberta) : ''}</b> (a aberta), como o banco faz.` : 'Elas saem dos próximos meses e contam como pagas hoje.'}</p>
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Antecipar</button></div></div>`,
+    (action, fd) => {
+      const qtd = Math.max(1, Math.min(n, parseInt(fd.get('qtd'), 10) || n));
+      const pago = parseAmount(String(fd.get('pago')).trim());
+      const soma = Math.round(fut.slice(n - qtd).reduce((t, x) => t + x.valor, 0) * 100) / 100;
+      if (!pago) { toast('Coloque quanto vai pagar'); return false; }
+      if (pago > soma + 0.005) { toast(`Não pode ser mais que ${money(soma)} (o que faltava pagar dessas parcelas)`); return false; }
+      const r = anteciparParcelas(grupo, qtd, pago);
+      if (!r) return;
+      save(); render();
+      toast(`${r.sel.length} parcela${r.sel.length > 1 ? 's antecipadas' : ' antecipada'}${r.desconto > 0 ? ` · desconto de ${money(r.desconto)}` : ''}`, 'desfazer', () => desfazerAntecipacao(r.ts, true));
+    });
+  const form = $('#sheetForm'), q = $('#aQtd', form), pg = $('#aPago', form);
+  let mexeuNoValor = false;
+  bindMoeda(pg);
+  const atualizar = () => {
+    const k = Math.max(1, Math.min(n, parseInt(q.value, 10) || 1));
+    const sel = fut.slice(n - k), soma = Math.round(sel.reduce((t, x) => t + x.valor, 0) * 100) / 100;
+    $('#aQuais', form).textContent = k === n ? `Todas: ${money(soma)}` : `As últimas ${k}: de ${mesAno(sel[0].data)} a ${mesAno(sel[k - 1].data)}, ${money(soma)}`;
+    if (!mexeuNoValor) pg.value = fmt(soma);
+    const p = parseAmount(pg.value.trim()) || 0;
+    $('#aDesc', form).textContent = p && p < soma ? `Desconto de ${money(soma - p)} (${Math.round((soma - p) / soma * 100)}%)` : 'Se o banco deu desconto, coloque o valor que ele mostrou.';
+  };
+  q.addEventListener('input', atualizar);
+  pg.addEventListener('input', () => { mexeuNoValor = true; atualizar(); });
+  $$('[data-d]', form).forEach(b => b.onclick = () => { q.value = Math.max(1, Math.min(n, (parseInt(q.value, 10) || n) + +b.dataset.d)); atualizar(); });
+  atualizar();
+}
+// Escolher qual compra antecipar (a partir de "A pagar nos próximos meses")
+function openEscolherAntecipar() {
+  const grupos = {};
+  for (const g of state.gastos) if (g.grupo && tipoOf(g) === 'gasto') grupos[g.grupo] = true;
+  const lista = Object.keys(grupos).map(gr => ({ gr, fut: parcelasFuturas(gr) })).filter(x => x.fut.length)
+    .sort((a, b) => b.fut[b.fut.length - 1].data.localeCompare(a.fut[a.fut.length - 1].data));
+  if (!lista.length) { toast('Nenhuma compra parcelada com parcelas por vir'); return; }
+  openSheet(`<h3>${ic('parcelas')}Antecipar parcelas</h3><p class="muted small">Escolha a compra.</p>
+    <ul class="ops">${lista.map(({ gr, fut }) => { const k = catById(fut[0].cat), t = fut.reduce((s, x) => s + x.valor, 0); return `<li><button type="button" class="op-l" data-gr="${escapeHtml(gr)}">${badge(k, 'xs')}<span class="fat-item">${escapeHtml(nomeCompra(fut[0]))}<small>${fut.length} parcela${fut.length > 1 ? 's' : ''} por vir · até ${mesAno(fut[fut.length - 1].data)}</small></span><b class="num sensivel">${money(t)}</b></button></li>`; }).join('')}</ul>
+    <div class="sheet-actions"><span></span><div class="right"><button class="btn" value="cancel" formnovalidate>Fechar</button></div></div>`, () => {});
+  $$('#sheetForm [data-gr]').forEach(b => b.onclick = () => { $('#sheet').close(); setTimeout(() => openAntecipar(b.dataset.gr), 250); });
 }
 // Máscara de moeda: digita só números e o valor se forma pelos centavos (1 → 0,01 · 1234 → 12,34)
 function bindMoeda(inp) {

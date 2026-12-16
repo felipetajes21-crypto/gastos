@@ -282,6 +282,7 @@ function abrirNotaLida(n, fotoUrl) {
       });
     });
   const form = $('#sheetForm');
+  bindMoeda($('[data-moeda]', form));
   $$('input[name=metodo]', form).forEach(r => r.addEventListener('change', () => {
     const cred = r.value === 'credito' && r.checked;
     $('#nParcF', form).hidden = !cred;

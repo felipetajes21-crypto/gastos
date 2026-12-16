@@ -1201,3 +1201,13 @@
 .nota-itens li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--line); font-size: .875rem; }
 .nota-itens li b { white-space: nowrap; }
 .nota-texto pre { white-space: pre-wrap; font-size: .75rem; max-height: 220px; overflow: auto; background: var(--surface-2); padding: 10px; border-radius: 10px; margin: 0; }
+
+/* Antecipar parcelas */
+.antecipar-btn { width: 100%; justify-content: center; margin: 10px 0 4px; }
+.antecipar-btn small { font-weight: 500; color: var(--muted); margin-left: 4px; }
+.antecipa-qtd { display: flex; gap: 8px; align-items: center; }
+.antecipa-qtd input { text-align: center; font-weight: 800; font-size: 1.125rem; flex: 1; min-width: 0; }
+.antecipa-qtd .btn { width: 48px; min-width: 48px; padding: 0; justify-content: center; }
+.antecipada { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--surface-2); font-size: .875rem; font-weight: 650; }
+.antecipada > span { flex: 1; }
+.antecipada small { display: block; color: var(--muted); font-weight: 500; }

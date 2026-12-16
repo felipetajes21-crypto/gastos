@@ -182,9 +182,12 @@ function renderFuturo(el) {
     <ul class="futuro">${meses.filter(m => m.total).map(m => {
       const partes = [m.itens.length ? `${m.itens.length} parcela${m.itens.length > 1 ? 's' : ''}` : '', m.fixos ? `${money(m.fixos)} em fixos` : ''].filter(Boolean).join(' · ');
       return `<li><button type="button" data-mes="${m.key}"><span><b>${monthName(m.key)}</b><small>${partes}</small></span><span class="num">${moneyHtml(m.total, { compacto: true })}${ic('dir', 'ic-sm')}</span></button></li>`;
-    }).join('')}</ul>`;
+    }).join('')}</ul>
+    ${futurasParcelas.some(g => g.grupo) ? `<button type="button" class="btn antecipar-btn" id="antEscolher">${ic('parcelas', 'ic-sm')}Antecipar parcelas</button>` : ''}`;
   const rolar = $('.chart.rola', el);
   if (rolar) rolar.addEventListener('scroll', () => { $('#tooltip').hidden = true; }, { passive: true });
+  const ae = $('#antEscolher', el);
+  if (ae) ae.onclick = openEscolherAntecipar;
   $$('[data-mes]', el).forEach(b => b.onclick = () => { ui.month = b.dataset.mes; go('home'); render(); scrollTo({ top: 0, behavior: 'smooth' }); });
   bindTips();
 }

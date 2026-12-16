@@ -48,4 +48,6 @@ dependencies {
     // ler o texto da foto da nota no próprio celular (grátis e sem internet; o modelo vem dentro do app)
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'androidx.core:core:1.13.1'
+    // alinha as versões do Kotlin que vêm junto (senão dá classe duplicada)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
 }
