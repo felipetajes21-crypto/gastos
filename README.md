@@ -206,6 +206,7 @@ node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato
 node tests/precos.test.js     robô do histórico de preços (anos + dias, desdobramento, fator de cotação, cache)
 node tests/nota.test.js      foto da nota: total, loja, data, pagamento, parcelas e itens de cupons e comprovantes
 node tests/antecipar.test.js antecipar parcelas (as últimas, com desconto) e desfazer
+node tests/graficos.js        toque nos gráficos: valor fica na tela, arrastar, segurar não seleciona texto, rolar (Playwright)
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
                               confere erros, rolagem horizontal, emoji de interface e toque ≥ 48px

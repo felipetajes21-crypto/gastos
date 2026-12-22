@@ -1,6 +1,6 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '53';
+VERSOES_JS.telas = '54';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
@@ -75,7 +75,6 @@ function renderMeses(el, centro = ui.month, nota = null) {
   if (nota) nota.hidden = !temPrevisto;
   anexarTabela(el, tabelaAlt('Gastos por mês', ['Mês', 'Gasto'], keys.map((k, i) => [monthName(k) + (k > hoje ? ' (previsto)' : ''), vals[i]])));
   $$('.hit[data-key]', el).forEach(r => r.addEventListener('click', () => { if (r.dataset.key !== ui.month) { ui.month = r.dataset.key; ui.mesesDesloc = 0; render(); } }));
-  bindTips();
   return keys;
 }
 
@@ -184,12 +183,9 @@ function renderFuturo(el) {
       return `<li><button type="button" data-mes="${m.key}"><span><b>${monthName(m.key)}</b><small>${partes}</small></span><span class="num">${moneyHtml(m.total, { compacto: true })}${ic('dir', 'ic-sm')}</span></button></li>`;
     }).join('')}</ul>
     ${futurasParcelas.some(g => g.grupo) ? `<button type="button" class="btn antecipar-btn" id="antEscolher">${ic('parcelas', 'ic-sm')}Antecipar parcelas</button>` : ''}`;
-  const rolar = $('.chart.rola', el);
-  if (rolar) rolar.addEventListener('scroll', () => { $('#tooltip').hidden = true; }, { passive: true });
   const ae = $('#antEscolher', el);
   if (ae) ae.onclick = openEscolherAntecipar;
   $$('[data-mes]', el).forEach(b => b.onclick = () => { ui.month = b.dataset.mes; go('home'); render(); scrollTo({ top: 0, behavior: 'smooth' }); });
-  bindTips();
 }
 
 function byCategory(items) {
@@ -244,7 +240,6 @@ function renderHome() {
     $('#homeCats').innerHTML = s.items.length ? catPizza(s.items, s.total) : vazio('parcelas', 'Sem parcelas neste mês.');
     bindCatBars($('#homeCats'));
     bindPizza($('#homeCats'));
-    bindTips();
     const lista = [...allMonth(ui.month)].sort((a, b) => a.data.localeCompare(b.data));
     $('#recentList').innerHTML = lista.length ? lista.map(txRow).join('') : vazioLi('parcelas', 'Nenhuma parcela neste mês.');
     bindTx($('#recentList'));
@@ -289,7 +284,6 @@ function renderHome() {
   $('#homeCats').innerHTML = s.items.length ? catPizza(s.items, s.total) : vazio('pizza', 'Seus gastos por categoria aparecem aqui.');
   bindCatBars($('#homeCats'));
   bindPizza($('#homeCats'));
-  bindTips();
 
   const recent = [...allMonth(ui.month)].sort((a, b) => b.data.localeCompare(a.data) || b.criado - a.criado).slice(0, 5);
   $('#recentList').innerHTML = recent.length ? recent.map(txRow).join('') : vazioLi('extrato', 'Digite seu primeiro gasto na caixa lá em cima.');

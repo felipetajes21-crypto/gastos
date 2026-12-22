@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '53';
+VERSOES_JS.ajustes = '54';
 
 // ── Ajustes
 function renderSettings() {
@@ -544,7 +544,7 @@ function go(view) {
   const trocar = () => {
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
     $$('.tab').forEach(t => { const a = t.dataset.view === view; t.classList.toggle('active', a); if (a) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
-    $('#tooltip').hidden = true;
+    esconderDicaGrafico();
     scrollTo({ top: 0 });
     render();
     moverIndicador();

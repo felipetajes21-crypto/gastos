@@ -1,6 +1,6 @@
 /* Gastos · investir.js: Investimentos: Tesouro, rentabilidade, IR/IOF, caixinhas e cartão de crédito. */
 'use strict';
-VERSOES_JS.investir = '53';
+VERSOES_JS.investir = '54';
 
 // ── Tesouro Direto
 // rates.json é gerado pelo robô (scripts/tesouro.py) a cada publicação / 2h em dias úteis.
@@ -562,7 +562,6 @@ function renderInvest() {
 
   const meta = +state.metaInvest || 0;
   $('#invChart').innerHTML = aportes.some(v => v) ? lineChart(aportes, keys.map(k => monthName(k, true)), keys.map((k, i) => [`investido em ${monthName(k)}${meta ? (aportes[i] >= meta ? ' · bateu a meta' : ` · faltaram ${money(meta - aportes[i])} para a meta`) : ''}`, aportes[i]]), { width: $('#invChart').clientWidth, highlight: 5, valueLabels: true, cor: 's3', ref: meta ? { valor: meta, texto: `meta ${money(meta)}` } : null, titulo: 'Quanto você investiu por mês' }) : vazio('investir', 'Quando você investir, cada mês aparece aqui.');
-  bindTips();
 
   const recent = state.gastos.filter(g => tipoOf(g) === 'invest').sort((a, b) => b.data.localeCompare(a.data) || b.criado - a.criado).slice(0, 5);
   anexarTabela($('#invChart'), aportes.some(v => v) ? tabelaAlt('Investido por mês', ['Mês', 'Investido'], keys.map((k, i) => [monthName(k), aportes[i]])) : '');

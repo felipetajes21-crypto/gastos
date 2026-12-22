@@ -1,6 +1,6 @@
 /* Gastos · mercado.js: pesquisar qualquer ação, FII, ETF ou BDR da B3 (ou criptomoeda) e ver preço, gráfico e proventos. */
 'use strict';
-VERSOES_JS.mercado = '53';
+VERSOES_JS.mercado = '54';
 
 // Fontes (todas grátis, sem chave):
 //  - precos/<TICKER>.json: histórico de fechamentos montado pelo robô (scripts/precos.py) com os arquivos da B3;
@@ -138,6 +138,7 @@ function ligarCursor(box, pts, g, mostrar, limpar) {
   if (!svg) return;
   const cur = $('.cursor', svg), l = $('.cur-l', svg), p = $('.cur-p', svg);
   const mover = e => {
+    clearTimeout(some);
     const r = svg.getBoundingClientRect();
     const fx = (e.clientX - r.left) / r.width * g.W;
     const i = Math.max(0, Math.min(pts.length - 1, Math.round((fx - 2) / (g.W - 4) * (pts.length - 1))));
@@ -146,10 +147,12 @@ function ligarCursor(box, pts, g, mostrar, limpar) {
     p.setAttribute('cx', g.x(i)); p.setAttribute('cy', g.y(pts[i].v));
     mostrar(pts[i], i);
   };
-  const sair = () => { cur.hidden = true; limpar(); };
+  let some = null;
+  const sair = () => { clearTimeout(some); cur.hidden = true; if (svg.isConnected) limpar(); };
   svg.addEventListener('pointerdown', e => { mover(e); svg.setPointerCapture && svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) mover(e); });
-  svg.addEventListener('pointerup', sair);
+  // no toque, o preço do ponto fica uns segundos depois de tirar o dedo
+  svg.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') sair(); else { clearTimeout(some); some = setTimeout(sair, 4000); } });
   svg.addEventListener('pointercancel', sair);
   svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') sair(); });
 }

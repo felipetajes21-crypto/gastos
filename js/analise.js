@@ -1,6 +1,6 @@
 /* Gastos · analise.js: Análise e gráficos (linha, colunas, barras, tooltip). */
 'use strict';
-VERSOES_JS.analise = '53';
+VERSOES_JS.analise = '54';
 
 // ── Análise
 function renderAnalysis() {
@@ -59,7 +59,6 @@ function renderAnalysis() {
     anexarTabela($('#flowChart'), tabelaAlt('Entradas e saídas por mês', ['Mês', 'Entrou', 'Gastou', 'Investiu', 'Sobrou'], keys.map((k, i) => [monthName(k), bal[i].entrou, bal[i].gastou, Math.max(0, bal[i].investiu), bal[i].sobrou])));
     $('#flowTable').innerHTML = '';
   }
-  bindTips();
 
   // Métodos
   const mm = {};
@@ -321,23 +320,74 @@ function barrasFluxo(series, keys, bal, opt = {}) {
   svg += `<line class="base" x1="${padL}" x2="${W - padR}" y1="${base}" y2="${base}"/></svg>`;
   return svg;
 }
-function bindTips() {
+// Valor de cada ponto dos gráficos. No celular: um toque mostra e o valor fica na tela depois de tirar o dedo;
+// arrastar (ou segurar e arrastar) passa de ponto em ponto. Some ao tocar fora, ao rolar ou depois de uns segundos.
+// Um só ouvinte para a página toda: vale também para gráfico dentro de folha e para o que for redesenhado.
+let dicaT = null;
+function mostrarDicaGrafico(r) {
   const tip = $('#tooltip');
-  $$('.chart .hit').forEach(r => {
-    const show = e => {
-      if (r.dataset.rows) {
-        tip.innerHTML = `<span class="tt-h">${escapeHtml(r.dataset.tip)}</span>` + JSON.parse(r.dataset.rows).map(([name, v, cls]) => `<span class="tt-row"><i class="key ${cls}"></i><b>${money(v)}</b> ${escapeHtml(name)}</span>`).join('');
-      } else tip.innerHTML = `<b>${money(+r.dataset.val)}</b>${escapeHtml(r.dataset.tip)}`;
-      const box = r.getBoundingClientRect();
-      tip.hidden = false;
-      const half = tip.offsetWidth / 2 + 8;
-      tip.style.left = Math.max(half, Math.min(innerWidth - half, box.left + box.width / 2)) + 'px';
-      tip.style.top = (r.closest('svg').getBoundingClientRect().top + 8) + 'px';
-    };
-    r.addEventListener('pointerenter', show);
-    r.addEventListener('pointerdown', show);
-    r.addEventListener('pointerleave', () => tip.hidden = true);
-  });
+  clearTimeout(dicaT);
+  $$('.chart .hit.on').forEach(x => x.classList.remove('on'));
+  r.classList.add('on');
+  if (r.dataset.rows) {
+    tip.innerHTML = `<span class="tt-h">${escapeHtml(r.dataset.tip)}</span>` + JSON.parse(r.dataset.rows).map(([name, v, cls]) => `<span class="tt-row"><i class="key ${cls}"></i><b>${money(v)}</b> ${escapeHtml(name)}</span>`).join('');
+  } else tip.innerHTML = `<b>${money(+r.dataset.val)}</b>${escapeHtml(r.dataset.tip)}`;
+  tip.hidden = false;
+  // na camada de cima do navegador, para aparecer também por cima de uma folha aberta
+  if (tip.showPopover) { try { tip.hidePopover(); tip.showPopover(); } catch { /* sem popover: fica no z-index */ } }
+  const box = r.getBoundingClientRect(), half = tip.offsetWidth / 2 + 8;
+  tip.style.left = Math.max(half, Math.min(innerWidth - half, box.left + box.width / 2)) + 'px';
+  tip.style.top = Math.max(tip.offsetHeight + 18, r.closest('svg').getBoundingClientRect().top + 8) + 'px';
 }
+function esconderDicaGrafico() {
+  clearTimeout(dicaT);
+  const tip = $('#tooltip');
+  if (tip.hidden) return;
+  if (tip.hidePopover) { try { tip.hidePopover(); } catch { /* ok */ } }
+  tip.hidden = true;
+  $$('.chart .hit.on').forEach(x => x.classList.remove('on'));
+}
+function ligarDicasGraficos() {
+  const doPonto = (x, y, chart) => { const e = document.elementFromPoint(x, y), h = e && e.closest('.chart .hit'); return h && (!chart || chart.contains(h)) ? h : null; };
+  // mouse: passar por cima
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
+    const h = e.target.closest && e.target.closest('.chart .hit');
+    if (h) mostrarDicaGrafico(h); else esconderDicaGrafico();
+  });
+  let t = null;   // toque em andamento: { chart, rolavel, x, y, lendo, espera }
+  const largar = () => { if (t) clearTimeout(t.espera); t = null; };
+  document.addEventListener('touchstart', e => {
+    largar();
+    const h = e.target.closest && e.target.closest('.chart .hit');
+    if (!h || e.touches.length > 1) { esconderDicaGrafico(); return; }
+    const chart = h.closest('.chart'), p = e.touches[0];
+    mostrarDicaGrafico(h);
+    t = { chart, rolavel: !!chart.closest('.rola, .carrossel'), x: p.clientX, y: p.clientY, lendo: false };
+    t.espera = setTimeout(() => { if (t) t.lendo = true; }, 220);   // segurou: agora arrastar lê os valores em vez de rolar
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!t) return;
+    const p = e.touches[0], dx = Math.abs(p.clientX - t.x), dy = Math.abs(p.clientY - t.y);
+    if (!t.lendo) {
+      if (Math.max(dx, dy) < 8) return;
+      if (t.rolavel || dy > dx) { largar(); esconderDicaGrafico(); return; }   // está rolando a tela (ou o gráfico)
+      t.lendo = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    const r = t.chart.getBoundingClientRect();
+    const h = doPonto(p.clientX, Math.max(r.top + 4, Math.min(r.bottom - 4, p.clientY)), t.chart) || doPonto(p.clientX, t.y, t.chart);
+    if (h && !h.classList.contains('on')) mostrarDicaGrafico(h);
+  }, { passive: false });
+  document.addEventListener('touchend', e => {
+    if (!t) return;
+    if (t.lendo && e.cancelable) e.preventDefault();   // estava lendo os valores: soltar não conta como toque (não troca de mês)
+    largar(); clearTimeout(dicaT); dicaT = setTimeout(esconderDicaGrafico, 5000);
+  }, { passive: false });
+  document.addEventListener('touchcancel', () => { if (t) { largar(); esconderDicaGrafico(); } });
+  // segurar o dedo no gráfico não abre o menu de copiar/selecionar do celular
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.chart') && !e.target.closest('.tab-alt')) e.preventDefault(); });
+  document.addEventListener('scroll', esconderDicaGrafico, { passive: true, capture: true });
+}
+if (typeof window !== 'undefined') ligarDicasGraficos();
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if ($('#view-analysis').classList.contains('active')) renderAnalysis(); if ($('#view-invest').classList.contains('active')) renderInvest(); }, 150); });
-document.addEventListener('scroll', () => { $('#tooltip').hidden = true; }, { passive: true });
