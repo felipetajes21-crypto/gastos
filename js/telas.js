@@ -1,13 +1,16 @@
 /* Gastos · telas.js: Início, Extrato e peças comuns das telas. */
 'use strict';
-VERSOES_JS.telas = '54';
+VERSOES_JS.telas = '55';
 
 // ───────────────────────── Renderização ─────────────────────────
 function render() {
-  $('#monthLabel').textContent = monthName(ui.month);
-  $('#nextMonth').style.visibility = ui.month >= ultimoMesFuturo() ? 'hidden' : 'visible';
-  renderHome();
   const v = $('.view.active').id;
+  // em Ajustes o mês não muda nada: o topo mostra só o nome da tela
+  const semMes = v === 'view-settings';
+  $('#monthLabel').textContent = semMes ? 'Ajustes' : monthName(ui.month);
+  $('#prevMonth').style.visibility = semMes ? 'hidden' : 'visible';
+  $('#nextMonth').style.visibility = semMes || ui.month >= ultimoMesFuturo() ? 'hidden' : 'visible';
+  renderHome();
   if (v === 'view-list') renderList();
   if (v === 'view-analysis') renderAnalysis();
   if (v === 'view-settings') renderSettings();
@@ -266,12 +269,11 @@ function renderHome() {
     hb.innerHTML = `<div class="orc"><span class="anel"><svg viewBox="0 0 52 52"><circle class="trilho" cx="26" cy="26" r="21"/></svg><b>${ic('relogio', 'ic-sm')}</b></span><div class="orc-t"><strong class="sensivel">${money(s.avg)} por dia</strong>${s.isCurrent && s.elapsed >= 3 ? `no ritmo atual, o mês fecha em <span class="sensivel">${money(s.projection)}</span>` : 'em média'}</div></div>`;
   } else hb.innerHTML = '';
 
-  // 3 mini-cards: entrou · gastou · sobrou (ou investiu)
+  // embaixo do total: entrou · sobrou (ou quanto tem na conta, ou quanto investiu)
   const bal = balanceOf(ui.month);
   const cm = contaDoMes(ui.month);
   const minis = [
     ['entrou', 'entrada', 'Entrou', bal.entrou, bal.entrou ? `${ofType(ui.month, 'entrada').length} entrada${ofType(ui.month, 'entrada').length === 1 ? '' : 's'}` : 'nada ainda', 'entrada'],
-    ['gastou', 'saida', 'Gastou', bal.gastou, `${s.items.length} gasto${s.items.length === 1 ? '' : 's'}`, 'gasto'],
     contaAtiva() && !cm.futuro
       ? [cm.fim >= 0 ? 'conta' : 'conta faltou', 'carteira', cm.atual ? 'Na conta' : 'Ficou na conta', cm.fim, `${bal.sobrou >= 0 ? 'sobrou' : 'faltou'} ${moneyShort(Math.abs(bal.sobrou))} no mês`, 'conta']
       : bal.entrou > 0
@@ -279,7 +281,7 @@ function renderHome() {
       : ['investiu', 'investir', 'Investiu', Math.max(0, bal.investiu), 'no mês', 'invest'],
   ];
   $('#stats').innerHTML = minis.map(([cls, i, k, v, sub, tipo]) => `<button type="button" class="mini ${cls}" ${tipo ? `data-tipo="${tipo}"` : 'data-goto-mini="analysis"'} aria-label="${k}: ${money(v)}"><div class="k"><i>${ic(i)}</i>${k}</div><div class="v">${moneyHtml(v, { compacto: true, semCentavos: Math.abs(v) >= 1000 })}</div><div class="sub">${escapeHtml(sub)}</div></button>`).join('');
-  $$('#stats .mini').forEach(b => b.onclick = () => { ui.cat = ''; ui.search = ''; if (b.dataset.tipo === 'conta') go('analysis'); else if (b.dataset.tipo) { ui.tipoFiltro = b.dataset.tipo; go('list'); } else go('analysis'); });
+  $$('#stats .mini').forEach(b => b.onclick = () => { ui.cat = ''; ui.search = ''; if (b.dataset.tipo === 'conta') abrirAnalise('resumo'); else if (b.dataset.tipo) { ui.tipoFiltro = b.dataset.tipo; go('list'); } else abrirAnalise('resumo'); });
 
   $('#homeCats').innerHTML = s.items.length ? catPizza(s.items, s.total) : vazio('pizza', 'Seus gastos por categoria aparecem aqui.');
   bindCatBars($('#homeCats'));
@@ -359,11 +361,12 @@ function amountHtml(g) {
   if (t === 'invest') return `<div class="amt inv">${moneyHtml(g.resgate ? -g.valor : g.valor, { compacto: true })}<span class="tag">${g.resgate ? 'resgate' : 'investido'}</span></div>`;
   return `<div class="amt">${moneyHtml(g.valor, { compacto: true })}</div>`;
 }
-function txRow(g, i = 0) {
+// opt.semData: no Extrato a data já está no título do dia
+function txRow(g, i = 0, opt = {}) {
   const c = catById(g.cat);
   const t = tipoOf(g);
-  const kind = t === 'entrada' ? 'entrada' : t === 'invest' ? (g.resgate ? 'resgate' : 'investimento') : '';
-  const meta = [relDay(g.data), g.rend ? `${c.nome} · ${rendTexto(g.rend, false)}` : g.titulo ? [g.titulo === g.desc ? c.nome : g.titulo, g.taxa != null ? taxaTexto(tipoTitulo(g.titulo), g.taxa) : ''].filter(Boolean).join(' · ') : c.nome, kind, g.metodo && METHODS[g.metodo] ? METHODS[g.metodo].nome : '', g.fixo ? 'fixo' : '', g.data > isoDate(new Date()) ? 'a pagar' : ''].filter(Boolean).join(' · ');
+  const nomeCat = norm(c.nome) === norm(g.desc) && (g.metodo || g.fixo) ? '' : c.nome;   // "Mercado" não precisa repetir "Mercado" embaixo
+  const meta = [opt.semData ? '' : relDay(g.data), g.rend ? `${c.nome} · ${rendTexto(g.rend, false)}` : g.titulo ? [g.titulo === g.desc ? c.nome : g.titulo, g.taxa != null ? taxaTexto(tipoTitulo(g.titulo), g.taxa) : ''].filter(Boolean).join(' · ') : nomeCat, g.metodo && METHODS[g.metodo] ? METHODS[g.metodo].nome : '', g.fixo ? 'fixo' : '', g.data > isoDate(new Date()) ? 'a pagar' : ''].filter(Boolean).join(' · ');
   return `<li class="tx" data-id="${g.id}" style="--i:${Math.min(+i || 0, 12)}"><div class="tx-bg" aria-hidden="true"><span class="b-edit">${ic('editar', 'ic-sm')}Editar</span><span class="b-del">Apagar${ic('lixo', 'ic-sm')}</span></div><div class="tx-row">${badge(c)}<div class="info"><div class="d">${escapeHtml(g.desc)}</div><div class="meta">${escapeHtml(meta)}</div></div>${amountHtml(g)}</div></li>`;
 }
 // Toque abre a edição. No Extrato dá para arrastar: para a esquerda apaga (com desfazer), para a direita edita.
@@ -459,12 +462,14 @@ function renderList() {
   $('#exportFiltro').hidden = !items.length || (!nf && !q && !ui.cat && per === 'mes');
   if (per === 'custom' && !$('#periodoFilter').value) $('#periodoFilter').value = 'custom';
   const byT = t => items.filter(g => tipoOf(g) === t);
-  const parts = [];
-  if (byT('gasto').length) parts.push(`gastos ${money(sum(byT('gasto')))}`);
-  if (byT('entrada').length) parts.push(`entradas +${money(sum(byT('entrada')))}`);
-  if (byT('invest').length) parts.push(`investido ${money(sumSigned(byT('invest')))}`);
+  const parts = [];   // [rótulo, valor, classe]
+  if (byT('gasto').length) parts.push(['Gastos', moneyHtml(sum(byT('gasto')), { compacto: true }), '']);
+  if (byT('entrada').length) parts.push(['Entradas', moneyHtml(sum(byT('entrada')), { compacto: true, mais: true }), 'in']);
+  if (byT('invest').length) parts.push(['Investido', moneyHtml(sumSigned(byT('invest')), { compacto: true }), 'inv']);
   const rotPer = per === 'custom' ? ` (${fx.de ? dataCurta(fx.de) : 'início'} a ${fx.ate ? dataCurta(fx.ate) : 'hoje'})` : q && per === 'mes' ? ' (todos os meses)' : '';
-  $('#listTotal').textContent = items.length ? `${items.length} lançamento${items.length > 1 ? 's' : ''} · ${parts.join(' · ')}${rotPer}` : '';
+  $('#listTotal').textContent = items.length ? `${items.length} lançamento${items.length > 1 ? 's' : ''}${rotPer}` : '';
+  $('#listSoma').hidden = !items.length;
+  $('#listSoma').innerHTML = parts.map(([k, v, cls]) => `<div class="${cls}"><small>${k}</small><b class="num">${v}</b></div>`).join('');
   const groups = {};
   for (const g of items) (groups[g.data] || (groups[g.data] = [])).push(g);
   let n = 0;
@@ -472,8 +477,9 @@ function renderList() {
     const dt = parseISO(d);
     const label = `${relDay(d)}${relDay(d).length < 6 ? ', ' + dt.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') : ''}`;
     const g1 = gs.filter(g => tipoOf(g) === 'gasto'), e1 = gs.filter(g => tipoOf(g) === 'entrada');
-    const head = [g1.length ? money(sum(g1)) : '', e1.length ? '+' + money(sum(e1)) : ''].filter(Boolean).join(' · ');
-    return `<div class="day-group"><div class="day-head"><span>${label}</span><span class="num sensivel">${head}</span></div><ul class="tx-list">${gs.map(g => txRow(g, n++)).join('')}</ul></div>`;
+    // com um lançamento só, o total do dia seria o mesmo número repetido
+    const head = gs.length < 2 ? '' : [g1.length ? money(sum(g1)) : '', e1.length ? '+' + money(sum(e1)) : ''].filter(Boolean).join(' · ');
+    return `<div class="day-group"><div class="day-head"><span>${label}</span><span class="num sensivel">${head}</span></div><ul class="tx-list">${gs.map(g => txRow(g, n++, { semData: true })).join('')}</ul></div>`;
   }).join('') : (q || ui.cat ? vazio('busca', 'Nada encontrado com esses filtros.') : vazio('extrato', 'Nenhum lançamento neste período.<br>Digite um gasto na tela de início.'));
   bindTx($('#fullList'), true);
 }

@@ -1,20 +1,52 @@
 /* Gastos · analise.js: Análise e gráficos (linha, colunas, barras, tooltip). */
 'use strict';
-VERSOES_JS.analise = '54';
+VERSOES_JS.analise = '55';
 
-// ── Análise
+// ── Análise: três abas (Resumo, Categorias, Futuro). Só a aba aberta é desenhada.
+const ABAS_ANALISE = ['resumo', 'categorias', 'futuro'];
+function abrirAnalise(aba) { ui.abaAnalise = aba; go('analysis'); }
 function renderAnalysis() {
+  const aba = ABAS_ANALISE.includes(ui.abaAnalise) ? ui.abaAnalise : 'resumo';
+  for (const a of ABAS_ANALISE) {
+    const b = $('#abaBtn-' + a);
+    $('#aba-' + a).hidden = a !== aba;
+    b.classList.toggle('sel', a === aba);
+    b.setAttribute('aria-selected', String(a === aba));
+    b.tabIndex = a === aba ? 0 : -1;
+  }
   const s = monthStats(ui.month);
-  renderBalance(ui.month, $('#balance'));
-  renderProximos($('#proximosCard'));
-  $('#retroT').textContent = `Retrospectiva de ${MONTHS[+ui.month.slice(5) - 1]}`;
-  renderFuturo($('#futuroCard2'));
   const cats = byCategory(s.items);
   // categorias com orçamento mas sem gasto também aparecem
   for (const c of state.categorias) if (+c.orcamento > 0 && !cats.some(x => x.id === c.id)) cats.push({ cat: c, id: c.id, valor: 0 });
+  if (aba === 'resumo') renderAbaResumo(s, cats);
+  else if (aba === 'categorias') renderAbaCategorias(s, cats);
+  else { renderProximos($('#proximosCard')); renderFuturo($('#futuroCard2')); }
+}
+function renderAbaCategorias(s, cats) {
   $('#catChart').innerHTML = s.items.length ? catPizza(s.items, s.total, { max: 7, completa: true }) : vazio('pizza', 'Sem gastos neste mês.');
   bindCatBars($('#catChart'));
   bindPizza($('#catChart'));
+
+  // Métodos
+  const mm = {};
+  for (const g of s.items) { const k = g.metodo || ''; mm[k] = (mm[k] || 0) + g.valor; }
+  const rows = Object.entries(mm).sort((a, b) => b[1] - a[1]);
+  const maxM = rows.length ? rows[0][1] : 1;
+  $('#methodTable').innerHTML = rows.length ? `<div class="cat-bars">${rows.map(([k, v]) => `<div class="cat-bar" role="button" tabindex="0" data-metodo="${k}">
+      <span class="name"><span class="badge sm" style="--cc:var(--s2)">${ic(ICONE_METODO[k] || 'info', 'ic-sm')}</span>${k && METHODS[k] ? METHODS[k].nome : 'Não informado'}</span>
+      <span class="val">${moneyHtml(v, { compacto: true })}<small>${Math.round(v / s.total * 100)}%</small></span>
+      <span class="track"><span class="fill" style="display:block;width:${v / maxM * 100}%;background:var(--s2)"></span></span></div>`).join('')}</div>` : vazio('cartao', 'Sem gastos neste mês.');
+
+  $$('#methodTable [data-metodo]').forEach(b => b.onclick = () => { ui.cat = 'm:' + b.dataset.metodo; ui.search = ''; ui.tipoFiltro = 'tudo'; go('list'); });
+
+  const top = [...s.items].sort((a, b) => b.valor - a.valor).slice(0, 5);
+  $('#topList').innerHTML = top.length ? top.map(txRow).join('') : vazioLi('trofeu', 'Sem gastos neste mês.');
+  bindTx($('#topList'));
+}
+function renderAbaResumo(s, cats) {
+  renderBalance(ui.month, $('#balance'));
+  $('#retroT').textContent = `Retrospectiva de ${MONTHS[+ui.month.slice(5) - 1]}`;
+  $('#insights').innerHTML = insights(s, cats).map(([i, t, k]) => `<li class="${k || ''}"><span class="ins-ic">${ic(i)}</span><span>${t}</span></li>`).join('') || `<li class="muted"><span class="ins-ic">${ic('ideia')}</span><span>Adicione alguns gastos para ver o que chama atenção.</span></li>`;
 
   // Diário
   const daily = new Array(s.dim).fill(0);
@@ -59,24 +91,6 @@ function renderAnalysis() {
     anexarTabela($('#flowChart'), tabelaAlt('Entradas e saídas por mês', ['Mês', 'Entrou', 'Gastou', 'Investiu', 'Sobrou'], keys.map((k, i) => [monthName(k), bal[i].entrou, bal[i].gastou, Math.max(0, bal[i].investiu), bal[i].sobrou])));
     $('#flowTable').innerHTML = '';
   }
-
-  // Métodos
-  const mm = {};
-  for (const g of s.items) { const k = g.metodo || ''; mm[k] = (mm[k] || 0) + g.valor; }
-  const rows = Object.entries(mm).sort((a, b) => b[1] - a[1]);
-  const maxM = rows.length ? rows[0][1] : 1;
-  $('#methodTable').innerHTML = rows.length ? `<div class="cat-bars">${rows.map(([k, v]) => `<div class="cat-bar" role="button" tabindex="0" data-metodo="${k}">
-      <span class="name"><span class="badge sm" style="--cc:var(--s2)">${ic(ICONE_METODO[k] || 'info', 'ic-sm')}</span>${k && METHODS[k] ? METHODS[k].nome : 'Não informado'}</span>
-      <span class="val">${moneyHtml(v, { compacto: true })}<small>${Math.round(v / s.total * 100)}%</small></span>
-      <span class="track"><span class="fill" style="display:block;width:${v / maxM * 100}%;background:var(--s2)"></span></span></div>`).join('')}</div>` : vazio('cartao', 'Sem gastos neste mês.');
-
-  $$('#methodTable [data-metodo]').forEach(b => b.onclick = () => { ui.cat = 'm:' + b.dataset.metodo; ui.search = ''; ui.tipoFiltro = 'tudo'; go('list'); });
-
-  const top = [...s.items].sort((a, b) => b.valor - a.valor).slice(0, 5);
-  $('#topList').innerHTML = top.length ? top.map(txRow).join('') : vazioLi('trofeu', 'Sem gastos neste mês.');
-  bindTx($('#topList'));
-
-  $('#insights').innerHTML = insights(s, cats).map(([i, t, k]) => `<li class="${k || ''}"><span class="ins-ic">${ic(i)}</span><span>${t}</span></li>`).join('') || `<li class="muted"><span class="ins-ic">${ic('ideia')}</span><span>Adicione alguns gastos para ver o que chama atenção.</span></li>`;
 }
 
 function insights(s, cats) {
@@ -356,6 +370,7 @@ function ligarDicasGraficos() {
     if (h) mostrarDicaGrafico(h); else esconderDicaGrafico();
   });
   let t = null;   // toque em andamento: { chart, rolavel, x, y, lendo, espera }
+  let soltouEm = -1e4;
   const largar = () => { if (t) clearTimeout(t.espera); t = null; };
   document.addEventListener('touchstart', e => {
     largar();
@@ -382,12 +397,14 @@ function ligarDicasGraficos() {
   document.addEventListener('touchend', e => {
     if (!t) return;
     if (t.lendo && e.cancelable) e.preventDefault();   // estava lendo os valores: soltar não conta como toque (não troca de mês)
+    soltouEm = performance.now();
     largar(); clearTimeout(dicaT); dicaT = setTimeout(esconderDicaGrafico, 5000);
   }, { passive: false });
   document.addEventListener('touchcancel', () => { if (t) { largar(); esconderDicaGrafico(); } });
   // segurar o dedo no gráfico não abre o menu de copiar/selecionar do celular
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.chart') && !e.target.closest('.tab-alt')) e.preventDefault(); });
-  document.addEventListener('scroll', esconderDicaGrafico, { passive: true, capture: true });
+  // tocar num mês redesenha a tela e o navegador ajusta a rolagem sozinho: isso não é a pessoa rolando
+  document.addEventListener('scroll', () => { if (performance.now() - soltouEm > 350) esconderDicaGrafico(); }, { passive: true, capture: true });
 }
 if (typeof window !== 'undefined') ligarDicasGraficos();
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if ($('#view-analysis').classList.contains('active')) renderAnalysis(); if ($('#view-invest').classList.contains('active')) renderInvest(); }, 150); });

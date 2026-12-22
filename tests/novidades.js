@@ -124,7 +124,7 @@ function servidor(opts = {}) {
 
     // cor da categoria
     await pg.click('[data-view=settings]');
-    await pg.click('#catList li[data-id=mercado]');
+    await pg.click('#ajCats > summary'); await pg.click('#catList li[data-id=mercado]');
     await pg.click('#sheetForm .cores-escolha label:nth-child(3)');
     await pg.click('#sheetForm button[value=save]');
     conferir('cor da categoria salva', (await pg.evaluate(() => catById('mercado').cor)) === '#CD87D1');

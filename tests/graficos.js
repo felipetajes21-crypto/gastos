@@ -36,7 +36,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
   const limpar = () => pg.evaluate(() => esconderDicaGrafico());
 
   for (const [aba, sel] of [['analysis', '#futuroCard2 .hit'], ['analysis', '#flowChart .hit'], ['analysis', '#dailyChart .hit'], ['analysis', '#trendChart .hit'], ['invest', '#invChart .hit']]) {
-    await pg.evaluate(v => go(v), aba); await espera(120); await naTela(sel); await espera(80);
+    await pg.evaluate(([v, s]) => { ui.abaAnalise = s.startsWith('#futuro') ? 'futuro' : 'resumo'; go(v); }, [aba, sel]); await espera(120); await naTela(sel); await espera(80);
     let [x, y] = await centro(sel, 1);
     await dedo('touchStart', x, y); await espera(50); await dedo('touchEnd'); await espera(120);
     conferir(`${sel}: o valor fica depois do toque`, await dica());
@@ -54,7 +54,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     await limpar();
   }
   // rolar a tela começando em cima de um gráfico
-  await pg.evaluate(() => go('analysis')); await espera(120); await naTela('#flowChart .hit'); await espera(80);
+  await pg.evaluate(() => abrirAnalise('resumo')); await espera(120); await naTela('#flowChart .hit'); await espera(80);
   const [x, y] = await centro('#flowChart .hit', 2), y0 = await pg.evaluate(() => scrollY);
   await dedo('touchStart', x, y); for (let k = 1; k <= 8; k++) { await dedo('touchMove', x, y - k * 20); await espera(16); } await dedo('touchEnd'); await espera(250);
   conferir('rolar por cima do gráfico continua rolando', (await pg.evaluate(() => scrollY)) - y0 > 60, `${(await pg.evaluate(() => scrollY)) - y0}px`);

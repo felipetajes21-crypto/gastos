@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '54';
+VERSOES_JS.inicio = '55';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".
@@ -52,7 +52,7 @@ function sairExemplo() {
 
 // ───────────────────────── Inicialização ─────────────────────────
 // Tela e código de versões diferentes: baixa tudo de novo e recarrega (no máximo 2 vezes seguidas)
-const ARQUIVOS_JS = ['dados', 'leitor', 'entrada', 'telas', 'analise', 'investir', 'ajustes', 'extras', 'inicio'];
+const ARQUIVOS_JS = ['dados', 'leitor', 'entrada', 'telas', 'analise', 'investir', 'carteira', 'mercado', 'ajustes', 'nota', 'extras', 'inicio'];
 function versaoTrocada() {
   const vTela = (document.querySelector('meta[name=versao-app]') || {}).content;
   let tent = 0;
@@ -124,6 +124,11 @@ function init() {
     $$('#diaDots button').forEach(b => b.onclick = () => car.scrollTo({ left: +b.dataset.i * car.clientWidth, behavior: 'smooth' }));
   }
   $$('#temaSeg button').forEach(b => b.onclick = () => { state.tema = b.dataset.tema; save(); aplicarTema(); render(); });
+  bindGruposAjustes();
+  $$('#abasAnalise button').forEach((b, i, bs) => {
+    b.onclick = () => { ui.abaAnalise = b.dataset.aba; esconderDicaGrafico(); renderAnalysis(); scrollTo({ top: 0 }); };
+    b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = bs[(i + d + bs.length) % bs.length]; n.click(); n.focus(); } };
+  });
   aplicarTema();
   if (typeof matchMedia !== 'undefined') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
   $('#trendPrev').onclick = () => { ui.mesesDesloc = (ui.mesesDesloc || 0) - 6; renderMesesAnalise(); };
@@ -152,7 +157,7 @@ function init() {
   $('#prevMonth').onclick = () => { ui.month = shiftMonth(ui.month, -1); ui.mesesDesloc = 0; render(); };
   $('#nextMonth').onclick = () => { ui.month = shiftMonth(ui.month, 1); ui.mesesDesloc = 0; render(); };
   $$('.tab').forEach(t => t.onclick = () => { if (t.dataset.view === 'list') { ui.cat = ''; ui.tipoFiltro = 'tudo'; } go(t.dataset.view); });
-  $$('[data-goto]').forEach(b => b.onclick = () => { ui.cat = ''; go(b.dataset.goto); });
+  $$('[data-goto]').forEach(b => b.onclick = () => { ui.cat = ''; if (b.dataset.aba) abrirAnalise(b.dataset.aba); else go(b.dataset.goto); });
   $('#searchInput').addEventListener('input', e => { ui.search = e.target.value; renderList(); $('#searchInput').focus(); });
   $('#catFilter').addEventListener('change', e => { ui.cat = e.target.value; renderList(); });
   $('#addCat').onclick = () => openCategory(null);

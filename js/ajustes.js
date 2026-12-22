@@ -1,13 +1,15 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '54';
+VERSOES_JS.ajustes = '55';
 
 // ── Ajustes
 function renderSettings() {
   renderCartaoAjustes();
   const counts = {};
   for (const g of state.gastos) counts[g.cat] = (counts[g.cat] || 0) + 1;
-  $('#catList').innerHTML = Object.entries(TIPOS).map(([t, T]) => `<li class="group-head">${T.plural}</li>` + sortedCats(t).map(c => `<li data-id="${c.id}" role="button" tabindex="0">${badge(c)}<span class="n">${escapeHtml(c.nome)}<small>${counts[c.id] || 0} lançamentos · ${(c.palavras || []).slice(0, 6).map(escapeHtml).join(', ')}${(c.palavras || []).length > 6 ? '…' : ''}</small></span><span class="b">${+c.orcamento ? money(c.orcamento) + '/mês' : ''}</span>${ic('dir', 'ic-sm seta')}</li>`).join('')).join('');
+  const tipoC = TIPOS[ui.catTipo] ? ui.catTipo : 'gasto';
+  $$('#catSeg button').forEach(b => { b.classList.toggle('sel', b.dataset.tipo === tipoC); b.setAttribute('aria-pressed', String(b.dataset.tipo === tipoC)); });
+  $('#catList').innerHTML = sortedCats(tipoC).map(c => `<li data-id="${c.id}" role="button" tabindex="0">${badge(c)}<span class="n">${escapeHtml(c.nome)}<small>${counts[c.id] ? `${counts[c.id]} lançamento${counts[c.id] > 1 ? 's' : ''} · ` : ''}${(c.palavras || []).slice(0, 6).map(escapeHtml).join(', ')}${(c.palavras || []).length > 6 ? '…' : ''}</small></span><span class="b">${+c.orcamento ? money(c.orcamento) + '/mês' : ''}</span>${ic('dir', 'ic-sm seta')}</li>`).join('');
   $$('#catList li[data-id]').forEach(li => li.onclick = () => openCategory(li.dataset.id));
   $('#recList').innerHTML = state.fixos.length ? state.fixos.map(f => `<li data-id="${f.id}" role="button" tabindex="0">${badge(catById(f.cat))}<span class="n">${escapeHtml(f.desc)}<small>todo dia ${f.dia} · ${TIPOS[tipoCat(catById(f.cat))].nome.toLowerCase()}</small></span><span class="b">${tipoCat(catById(f.cat)) === 'entrada' ? '+' : ''}${money(f.valor)}</span>${ic('dir', 'ic-sm seta')}</li>`).join('') : '<li class="vazio">Nenhum lançamento fixo cadastrado.</li>';
   $$('#recList li[data-id]').forEach(li => li.onclick = () => openRecurring(li.dataset.id));
@@ -28,8 +30,37 @@ function renderSettings() {
   $('#pinTrocar').hidden = !temPin;
   $('#pinInfo').textContent = temPin ? 'Ligado: o app pede o PIN ao abrir e ao voltar depois de 1 minuto.' : 'Pede um PIN de 4 a 6 números ao abrir o app.';
   try { $('#ocultarAoAbrir').checked = localStorage.getItem('gastos.ocultarAoAbrir') === '1'; } catch { /* ok */ }
+  // uma linha de resumo em cada grupo fechado
+  const val = v => `<span class="sensivel">${money(v)}</span>`;
+  const saiFixo = sum(state.fixos.filter(f => tipoCat(catById(f.cat)) === 'gasto'));
+  $('#ajAparenciaInfo').textContent = `${{ sistema: 'Automático', claro: 'Claro', escuro: 'Escuro' }[state.tema || 'sistema']} · ${(CORES_APP[state.cor] || CORES_APP.indigo).nome}`;
+  $('#ajCatsInfo').innerHTML = `${state.categorias.length} categorias${+state.orcamentoMes > 0 || soma ? ` · orçamento ${val(+state.orcamentoMes || soma)}` : ''}`;
+  $('#ajFixosInfo').innerHTML = state.fixos.length ? `${state.fixos.length} por mês${saiFixo ? ` · sai ${val(saiFixo)}` : ''}` : rec.length ? 'Achei contas que parecem fixas' : 'Aluguel, academia, salário…';
+  $('#ajContaInfo').innerHTML = [contaAtiva() ? `Na conta ${val(saldoContaHoje())}` : 'Saldo em conta', cartoes().length ? cartoes().map(c => escapeHtml(nomeCartao(c))).join(', ') : 'nenhum cartão'].join(' · ');
+  $('#ajSegInfo').textContent = temPin ? 'PIN ligado' : 'Sem PIN';
+  $('#ajVozInfo').textContent = state.vozBotao !== false ? 'Microfone ligado' : 'Microfone desligado';
+  $('#ajDadosInfo').textContent = ub ? $('#backupInfo').textContent : 'Ainda sem backup';
+  $('#ajSobreInfo').textContent = `Versão ${VERSAO_APP}`;
+  renderCoresApp();
   renderPersist();
   renderNativo();
+}
+// Cor do app: bolinhas em Ajustes → Aparência
+function renderCoresApp() {
+  const atual = CORES_APP[state.cor] ? state.cor : 'indigo';
+  $('#coresApp').innerHTML = Object.entries(CORES_APP).map(([k, c]) => `<label title="${c.nome}"><input type="radio" name="corApp" value="${k}" aria-label="${c.nome}" ${k === atual ? 'checked' : ''}><i style="background:linear-gradient(135deg, ${c.claro[0]}, ${c.claro[1]})"></i><small>${c.nome}</small></label>`).join('');
+  $$('#coresApp input').forEach(i => i.onchange = () => { state.cor = i.value; save(); aplicarTema(); renderSettings(); const m = $(`#coresApp input[value="${i.value}"]`); if (m) m.focus({ preventScroll: true }); });
+}
+// Abrir um grupo fecha o outro; se isso empurrar o título para fora da tela, traz de volta
+function bindGruposAjustes() {
+  $$('.aj').forEach(d => {
+    d.addEventListener('toggle', () => {
+      if (!d.open) return;
+      $$('.aj[open]').forEach(o => { if (o !== d) o.open = false; });
+      if (d.getBoundingClientRect().top < 70) d.scrollIntoView({ block: 'start', behavior: calmo() ? 'auto' : 'smooth' });
+    });
+  });
+  $$('#catSeg button').forEach(b => b.onclick = () => { ui.catTipo = b.dataset.tipo; renderSettings(); });
 }
 
 // ───────────────────────── Folhas de edição ─────────────────────────
@@ -545,6 +576,7 @@ function go(view) {
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
     $$('.tab').forEach(t => { const a = t.dataset.view === view; t.classList.toggle('active', a); if (a) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
     esconderDicaGrafico();
+    if (view === 'settings' && !$('#view-settings').contains(document.activeElement)) $$('.aj[open]').forEach(d => d.open = false);
     scrollTo({ top: 0 });
     render();
     moverIndicador();

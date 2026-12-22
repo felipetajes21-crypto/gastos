@@ -39,7 +39,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
   {
     const { ctx, pg } = await novo();
     await pg.click('[data-view=settings]');
-    await pg.click('label.linha:has(#pinSwitch)');
+    await pg.click('#ajSeg > summary'); await pg.click('label.linha:has(#pinSwitch)');
     await teclar(pg, '#pinTeclado', '2580');
     await teclar(pg, '#pinTeclado', '2580');
     await pg.waitForFunction(() => !!localStorage.getItem('gastos.pin'));
@@ -58,7 +58,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     // tirar o PIN
     pg.once('dialog', d => d.accept());
     await pg.click('[data-view=settings]');
-    await pg.click('label.linha:has(#pinSwitch)');
+    await pg.click('#ajSeg > summary'); await pg.click('label.linha:has(#pinSwitch)');
     await pg.waitForTimeout(200);
     conferir('tirar o PIN', !(await pg.evaluate(() => localStorage.getItem('gastos.pin'))));
     await ctx.close();
@@ -77,7 +77,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     // orçamento escolhido para que "mercado 100" passe dos 80% em qualquer dia do mês
     const orc = await pg.evaluate(() => Math.ceil((monthStats(hojeKey()).total + 100) / 0.85));
     await pg.click('[data-view=settings]');
-    await pg.click('#orcGeralBtn');
+    await pg.click('#ajCats > summary'); await pg.click('#orcGeralBtn');
     await pg.fill('#sheetForm [data-moeda]', '');
     await pg.type('#sheetForm [data-moeda]', String(orc * 100));
     await pg.click('#sheetForm button[value=save]');
@@ -96,6 +96,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     conferir('não sugere compra do dia a dia (Mercado, Uber)', !rec.includes('Mercado') && !rec.includes('Uber'));
     await pg.click('[data-view=settings]');
     const antes = await pg.evaluate(() => state.gastos.filter(g => g.desc === 'Internet' && g.data.startsWith(hojeKey())).length);
+    await pg.click('#ajFixos > summary');
     await pg.click('#sugestoesFixos .sugestao:has-text("Internet") [data-sug=fixo]');
     const fx = await pg.evaluate(() => state.fixos.find(f => f.desc === 'Internet'));
     const depois = await pg.evaluate(() => state.gastos.filter(g => g.desc === 'Internet' && g.data.startsWith(hojeKey())).length);
@@ -103,6 +104,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
     conferir('depois de virar fixo, some das sugestões', !(await pg.evaluate(() => recorrentes().some(r => r.desc === 'Internet'))));
     // próximos 30 dias
     await pg.click('[data-view=analysis]');
+    await pg.click('#abaBtn-futuro');
     const prox = await pg.textContent('#proximosCard');
     conferir('próximos 30 dias mostra fixos e fatura', /Aluguel/.test(prox) && /Fatura/.test(prox) && /Sai/.test(prox), prox.slice(0, 160));
     await pg.evaluate(() => document.querySelector('#proximosCard').scrollIntoView());
@@ -141,7 +143,7 @@ const conferir = (nome, cond, extra = '') => { if (cond) ok++; else { falhas++; 
   {
     const { ctx, pg } = await novo();
     await pg.click('[data-view=analysis]');
-    await pg.click('#retroBtn');
+    await pg.click('#abaBtn-resumo'); await pg.click('#retroBtn');
     await pg.waitForSelector('#retroImg img', { timeout: 8000 });
     const dims = await pg.$eval('#retroImg img', i => ({ w: i.naturalWidth, h: i.naturalHeight, png: i.src.startsWith('data:image/png') }));
     conferir('retrospectiva gera imagem 1080×1350', dims.w === 1080 && dims.h === 1350 && dims.png, JSON.stringify(dims));

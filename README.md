@@ -84,7 +84,7 @@ Compra parcelada já cai em todos os meses: `tênis 300 3x` lança R$ 100 agora 
 - **Cartões de crédito:** em **Ajustes → Cartões** escolha o banco (o app desenha o cartão com a cara dele, em CSS e sem logotipos: Nubank, Inter, Itaú, Bradesco, Santander, Banco do Brasil, Caixa, C6, PicPay, Mercado Pago e outros), a cor (preto, prata, dourado…), a bandeira, o final, o **limite** e os dias em que a fatura fecha e vence. No Início, o quadro de cada cartão é o próprio cartão, com a fatura aberta, a fechada e o **limite disponível** (o limite menos as compras ainda não pagas, inclusive as parcelas futuras). Dá para ter **mais de um cartão**. Compras com “crédito”/“cartão” somam na **fatura aberta** do cartão principal; com o nome do cartão vão para ele (`ifood 45 no inter`, `uber 20 nubank`). Na edição da compra dá para trocar o cartão.
 - **Ver a fatura:** toque na fatura (fechada, aberta ou paga) para ver as compras dela, o total por categoria e as faturas anteriores.
 - **Caixinha do cartão:** guarde ali o dinheiro da fatura (ou ligue o **guardar automático** de cada compra no crédito). Ela rende, mas **não conta como investimento** — a compra já contou como gasto, então nada é contado duas vezes.
-- **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo. Marcou sem querer? Abra a fatura e toque em **Desfazer pagamento**, ou vá em **Ajustes → Cartões → Histórico de faturas pagas**. A fatura paga some da frente do cartão.
+- **Paguei a fatura:** marca a fatura como paga e tira o valor da caixinha do cartão, sem contar como gasto de novo. Marcou sem querer? Abra a fatura e toque em **Desfazer pagamento**, ou vá em **Ajustes → Conta e cartões → Histórico de faturas pagas**. A fatura paga some da frente do cartão.
 - **Nome da fatura** igual ao do banco: pelo mês em que vence (a que fecha 05/01 e vence 12/01 é a **fatura de janeiro**, mesmo com as compras sendo de dezembro).
 
 ### Saldo em conta
@@ -140,7 +140,7 @@ O gráfico usa `precos/TICKER.json`, montado por `scripts/precos.py` com os arqu
 
 ## Trazendo seus gastos do Notion
 
-**Jeito mais fácil (funciona no celular):** abra a página do mês no Notion, selecione tudo, copie e use **Ajustes → Colar texto do Notion**. Linhas como `R$8,00 mercado (01/07)` viram gastos; títulos como “IF e Senai” viram a categoria das linhas sem descrição.
+**Jeito mais fácil (funciona no celular):** abra a página do mês no Notion, selecione tudo, copie e use **Ajustes → Dados e backup → Colar do Notion**. Linhas como `R$8,00 mercado (01/07)` viram gastos; títulos como “IF e Senai” viram a categoria das linhas sem descrição.
 
 **Ou pelo arquivo:**
 

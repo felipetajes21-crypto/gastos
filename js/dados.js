@@ -74,8 +74,17 @@ const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 const KEY = 'gastos.v1';
 // Versão do código: tem que ser a mesma do <meta name="versao-app"> do index.html.
 // Se o celular juntar uma tela antiga com o código novo (memória/cache), o app se atualiza sozinho.
-const VERSAO_APP = '54';
+const VERSAO_APP = '55';
 VERSOES_JS.dados = VERSAO_APP;
+// Cor do app: [degradê 1, degradê 2, destaque] no claro e no escuro. Índigo é a cor de sempre (fica no styles.css).
+const CORES_APP = {
+  indigo: { nome: 'Índigo', claro: ['#5B4BF0', '#2F6FE0', '#4A55EC'] },
+  azul: { nome: 'Azul', claro: ['#1D5FE0', '#0B72C4', '#1B5FD9'], escuro: ['#5B9BFF', '#3FC1FF', '#6BA6FF'] },
+  ciano: { nome: 'Ciano', claro: ['#0B7285', '#0C6F9A', '#0B7285'], escuro: ['#35C6DC', '#45ADEB', '#4BCFE3'] },
+  roxo: { nome: 'Roxo', claro: ['#8A2BE2', '#6D28D9', '#8327D6'], escuro: ['#B57BFF', '#9A8CFF', '#C08CFF'] },
+  rosa: { nome: 'Rosa', claro: ['#CF2A74', '#A8328F', '#C2266B'], escuro: ['#FF7DB3', '#E38BFF', '#FF8FBE'] },
+  grafite: { nome: 'Grafite', claro: ['#2B2F3A', '#4B5263', '#343946'], escuro: ['#C9CEDB', '#9AA3B8', '#D3D7E2'] },
+};
 let state = load();
 aplicarTema();
 let ui = { month: '', search: '', cat: '', tipoForce: null, tipoFiltro: 'tudo' };
@@ -110,6 +119,10 @@ function aplicarTema() {
   else if (t === 'escuro') root.dataset.theme = 'dark';
   else delete root.dataset.theme;
   const escuro = t === 'escuro' || (t === 'sistema' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const cor = state.cor !== 'indigo' && CORES_APP[state.cor];
+  const tons = cor ? cor[escuro ? 'escuro' : 'claro'] : [];
+  if (cor) root.dataset.cor = state.cor; else delete root.dataset.cor;
+  if (root.style) ['--acc-1', '--acc-2', '--accent'].forEach((v, i) => cor ? root.style.setProperty(v, tons[i]) : root.style.removeProperty(v));
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = escuro ? '#06070A' : '#F4F3EF'; m.removeAttribute('media'); });
   document.querySelectorAll('#temaSeg button').forEach(b => { const sel = b.dataset.tema === t; b.classList.toggle('sel', sel); b.setAttribute('aria-pressed', sel); });
   const A = typeof window !== 'undefined' && window.Android;
@@ -150,6 +163,7 @@ function renderAvisos() {
   try { st = NATIVO.avisosEstado(); } catch (e) { /* app antigo */ }
   const txt = { ativo: ['ok', 'Ligado: você vai ser avisado das compras do banco.'], 'sem-notificacao': ['alerta', 'O app lê as notificações, mas não tem permissão para te avisar. Toque em Ativar avisos.'], desligado: ['info', 'Desligado.'] };
   const [i, t] = txt[st] || txt.desligado;
+  $('#ajAvisosInfo').textContent = st === 'ativo' ? 'Ligado' : st === 'sem-notificacao' ? 'Falta uma permissão' : 'Desligado';
   $('#avisosStatus').innerHTML = ic(i) + escapeHtml(t);
   $('#avisosAtivar').textContent = st === 'ativo' ? 'Configurar' : 'Ativar avisos';
 }

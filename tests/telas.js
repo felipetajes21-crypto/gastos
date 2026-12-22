@@ -14,7 +14,8 @@ const HOJE = new Date('2026-11-30T12:00:00');
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/json', '.json': 'application/json' };
 const TAMANHOS = RAPIDO ? [[412, 915]] : [[360, 800], [412, 915], [768, 1024]];
 const TEMAS = RAPIDO ? ['dark'] : ['dark', 'light'];
-const ABAS = ['home', 'list', 'analysis', 'invest', 'settings'];
+// "aba:parte" abre uma parte da Análise ou um grupo dos Ajustes
+const ABAS = ['home', 'list', 'analysis', 'analysis:categorias', 'analysis:futuro', 'invest', 'settings', 'settings:ajAparencia', 'settings:ajCats', 'settings:ajFixos', 'settings:ajConta', 'settings:ajSeg', 'settings:ajVoz', 'settings:ajDados', 'settings:ajSobre'];
 const CHECAR = !process.argv.includes('--sem-checar');
 
 // Roda dentro da página: emoji fora dos badges de categoria e alvos de toque menores que 48px
@@ -46,8 +47,12 @@ function checarTela() {
   const estado = estadoExemplo(HOJE, RAIZ);
   const b = await chromium.launch();
   const problemas = [];
+  // --parte=1/2: divide o trabalho em processos que rodam ao mesmo tempo
+  const [parte, partes] = ((process.argv.find(a => a.startsWith('--parte=')) || '--parte=1/1').slice(8)).split('/').map(Number);
+  let vez = 0;
   for (const rede of RAPIDO ? ['online'] : ['online', 'offline']) for (const tema of TEMAS) for (const [w, h] of TAMANHOS) {
     if (rede === 'offline' && w !== 412) continue;
+    if (vez++ % partes !== parte - 1) continue;
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, colorScheme: tema, reducedMotion: 'reduce' });
     await ctx.route('http://app.test/**', r => {
       const p = new URL(r.request().url()).pathname.replace(/^\//, '') || 'index.html';
@@ -68,11 +73,16 @@ function checarTela() {
     await pg.goto('http://app.test/index.html');
     await pg.waitForTimeout(300);
     for (const aba of ABAS) {
-      await pg.evaluate(v => go(v), aba);
-      await pg.waitForTimeout(350);
+      await pg.evaluate(v => {
+        const [tela, parte] = v.split(':');
+        if (tela === 'analysis') ui.abaAnalise = parte || 'resumo';
+        if (tela !== 'settings' || !document.querySelector('#view-settings.active')) go(tela);
+        if (tela === 'settings' && parte) document.getElementById(parte).open = true;
+      }, aba);
+      await pg.waitForTimeout(aba.includes(':') ? 150 : 300);
       const largura = await pg.evaluate(() => document.documentElement.scrollWidth);
       if (largura > w) problemas.push(`${aba} ${w}px ${tema}: rolagem horizontal (${largura}px)`);
-      await pg.screenshot({ path: path.join(SAIDA, `${aba}-${w}-${tema}-${rede}.png`), fullPage: true });
+      await pg.screenshot({ path: path.join(SAIDA, `${aba.replace(':', '_')}-${w}-${tema}-${rede}.png`), fullPage: true });
       if (CHECAR && rede === 'online') {
         const r = await pg.evaluate(checarTela);
         for (const e of r.emojis) problemas.push(`${aba} ${w} ${tema}: emoji de interface "${e}"`);

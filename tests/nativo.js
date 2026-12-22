@@ -97,7 +97,11 @@ function ponte({ novo, compras }) {
     conferir('caixa some quando acaba', await pg.evaluate(() => document.querySelector('#comprasAviso').hidden));
     // apps ignorados
     await pg.click('[data-view=settings]');
-    conferir('app novo: opções aparecem em Ajustes', await pg.isVisible('#backupAutoLinha') && await pg.isVisible('#appsIgnorados'));
+    await pg.click('#ajDados > summary');
+    const backupVisivel = await pg.isVisible('#backupAutoLinha');
+    await pg.click('#avisosCard > summary');
+    conferir('app novo: opções aparecem em Ajustes', backupVisivel && await pg.isVisible('#appsIgnorados'));
+    conferir('abrir um grupo fecha o outro', !(await pg.evaluate(() => document.querySelector('#ajDados').open)));
     await pg.click('#appsIgnorados');
     await pg.click('#sheetForm .apps-lista label.linha:has-text("PicPay")');
     conferir('apps ignorados: liga o PicPay', (await ch()).some(c => c[0] === 'ignorarApp' && c[1] === 'com.picpay' && c[2] === true));
@@ -118,6 +122,7 @@ function ponte({ novo, compras }) {
     await pg.evaluate(() => window.biometriaResultado(true));
     conferir('digital certa: desbloqueia', await pg.isHidden('#bloqueio'));
     await pg.click('[data-view=settings]');
+    await pg.click('#ajSeg > summary');
     conferir('opção da digital aparece com PIN', await pg.isVisible('#bioLinha'));
     const w = (await ch()).filter(c => c[0] === 'atualizarWidget').pop();
     await pg.evaluate(() => save());

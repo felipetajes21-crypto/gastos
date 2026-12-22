@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gastos</title>
-  <meta name="versao-app" content="54">
+  <meta name="versao-app" content="55">
   <meta name="description" content="Controle de gastos rápido: digite o gasto e ele já cai na categoria certa.">
   <meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#06070A" media="(prefers-color-scheme: dark)">
@@ -113,6 +113,7 @@
         <div class="hero-sub" id="heroSub"></div>
         <div class="hero-spark" id="heroSpark" aria-hidden="true"></div>
         <div class="budget" id="heroBudget"></div>
+        <div class="hero-nums" id="stats"></div>
       </div>
 
       <div class="quick-wrap" id="quickWrap">
@@ -133,11 +134,10 @@
         <div class="hint" id="quickHint">Digite como falaria: <b>mercado 87,90</b> · <b>uber 23 pix</b> · <b>tênis 300 3x</b> · <b>recebi mesada 300</b> · ou tire <b>foto da nota</b></div>
       </div>
 
-      <div class="mini-cards" id="stats"></div>
       <div class="card" id="cartaoCard" hidden></div>
 
       <div class="card" id="mesCard">
-        <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-pizza"/></svg>Por categoria</h2><button class="link" data-goto="analysis">análise <svg class="ic ic-sm" aria-hidden="true"><use href="#i-dir"/></svg></button></div>
+        <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-pizza"/></svg>Por categoria</h2><button class="link" data-goto="analysis" data-aba="categorias">análise <svg class="ic ic-sm" aria-hidden="true"><use href="#i-dir"/></svg></button></div>
         <div id="homeCats"></div>
         <div class="card-head sub-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg>Últimos lançamentos</h2><button class="link" data-goto="list">ver todos <svg class="ic ic-sm" aria-hidden="true"><use href="#i-dir"/></svg></button></div>
         <ul class="tx-list" id="recentList"></ul>
@@ -163,29 +163,24 @@
         </select></label>
         <button type="button" class="chip-select" id="maisFiltros" aria-label="Mais filtros: valor, datas e tags"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-filtro"/></svg><span id="maisFiltrosT">Filtros</span></button>
       </div>
+      <div class="list-soma" id="listSoma" hidden></div>
       <div class="list-total"><span id="listTotal"></span><button type="button" class="link" id="exportFiltro" hidden><svg class="ic ic-sm" aria-hidden="true"><use href="#i-baixar"/></svg>exportar</button></div>
       <div id="fullList"></div>
     </section>
 
     <!-- ANÁLISE -->
     <section class="view" id="view-analysis" aria-label="Análise">
+      <div class="seg abas" id="abasAnalise" role="tablist" aria-label="Partes da análise">
+        <button type="button" role="tab" id="abaBtn-resumo" aria-controls="aba-resumo" data-aba="resumo">Resumo</button>
+        <button type="button" role="tab" id="abaBtn-categorias" aria-controls="aba-categorias" data-aba="categorias">Categorias</button>
+        <button type="button" role="tab" id="abaBtn-futuro" aria-controls="aba-futuro" data-aba="futuro">Futuro</button>
+      </div>
+      <div class="aba" id="aba-resumo" role="tabpanel" aria-labelledby="abaBtn-resumo">
       <div class="insights-wrap" id="insightsCard">
         <h2 class="sec-t"><svg class="ic" aria-hidden="true"><use href="#i-ideia"/></svg>O que chama atenção</h2>
         <ul class="insights" id="insights"></ul>
       </div>
-      <button type="button" class="card retro-btn" id="retroBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-brilho"/></svg></span><span class="linha-t"><span id="retroT">Retrospectiva do mês</span><small>Um cartão com o resumo para salvar ou compartilhar</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
       <div class="card" id="balance"></div>
-      <div class="card" id="proximosCard"></div>
-      <div class="card" id="futuroCard2" hidden></div>
-      <div class="card" id="flowCard" hidden>
-        <h2><svg class="ic" aria-hidden="true"><use href="#i-fluxo"/></svg>Entradas × saídas</h2>
-        <div id="flowChart" class="chart"></div>
-        <div id="flowTable" class="flow-table"></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-pizza"/></svg>Categorias</h2><span class="muted small">traço = orçamento</span></div>
-        <div id="catChart"></div>
-      </div>
       <div class="card">
         <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-calendario"/></svg>Gastos do mês</h2></div>
         <div class="carrossel" id="diaCarrossel">
@@ -201,12 +196,24 @@
         </div>
         <div class="dots" id="diaDots"><button type="button" data-i="0" class="sel" aria-label="Gráfico 1: ao longo do mês"></button><button type="button" data-i="1" aria-label="Gráfico 2: por dia"></button></div>
       </div>
+      <div class="card" id="flowCard" hidden>
+        <h2><svg class="ic" aria-hidden="true"><use href="#i-fluxo"/></svg>Entradas × saídas</h2>
+        <div id="flowChart" class="chart"></div>
+        <div id="flowTable" class="flow-table"></div>
+      </div>
       <div class="card">
         <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-analise"/></svg>Gastos por mês</h2>
           <div class="nav-mini"><button type="button" class="icon-btn" id="trendPrev" aria-label="6 meses antes"><svg class="ic" aria-hidden="true"><use href="#i-esq"/></svg></button><span class="muted small" id="trendRange"></span><button type="button" class="icon-btn" id="trendNext" aria-label="6 meses depois"><svg class="ic" aria-hidden="true"><use href="#i-dir"/></svg></button></div></div>
         <div id="trendChart" class="chart"></div>
         <p class="muted small meses-nota" id="trendNota" hidden><i class="sw-fut"></i>Tracejado = o que você já tem para pagar (parcelas e fixos). Toque num ponto para abrir o mês.</p>
         <button type="button" class="link" id="trendHoje" hidden>voltar para o mês atual</button>
+      </div>
+      <button type="button" class="card retro-btn" id="retroBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-brilho"/></svg></span><span class="linha-t"><span id="retroT">Retrospectiva do mês</span><small>Um cartão com o resumo para salvar ou compartilhar</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+      </div>
+      <div class="aba" id="aba-categorias" role="tabpanel" aria-labelledby="abaBtn-categorias" hidden>
+      <div class="card">
+        <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-pizza"/></svg>Categorias</h2><span class="muted small">traço = orçamento</span></div>
+        <div id="catChart"></div>
       </div>
       <div class="card">
         <h2><svg class="ic" aria-hidden="true"><use href="#i-cartao"/></svg>Forma de pagamento</h2>
@@ -215,6 +222,11 @@
       <div class="card">
         <div class="card-head"><h2><svg class="ic" aria-hidden="true"><use href="#i-trofeu"/></svg>Maiores gastos do mês</h2><button class="link" data-goto="list">ver todos <svg class="ic ic-sm" aria-hidden="true"><use href="#i-dir"/></svg></button></div>
         <ul class="tx-list" id="topList"></ul>
+      </div>
+      </div>
+      <div class="aba" id="aba-futuro" role="tabpanel" aria-labelledby="abaBtn-futuro" hidden>
+      <div class="card" id="proximosCard"></div>
+      <div class="card" id="futuroCard2" hidden></div>
       </div>
     </section>
 
@@ -251,70 +263,89 @@
 
     <!-- AJUSTES -->
     <section class="view" id="view-settings" aria-label="Ajustes">
-      <h2 class="grupo-t">Aparência</h2>
-      <div class="card grupo">
+      <div class="card ajustes-g">
+        <details class="aj" name="ajustes" id="ajAparencia">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg></span><span class="linha-t">Aparência<small id="ajAparenciaInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo">
         <div class="seg" id="temaSeg" role="group" aria-label="Tema">
           <button type="button" data-tema="sistema"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-auto"/></svg>Automático</button>
           <button type="button" data-tema="claro"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-sol"/></svg>Claro</button>
           <button type="button" data-tema="escuro"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-lua"/></svg>Escuro</button>
         </div>
-        <p class="muted small nota">Automático segue o tema do celular.</p>
+        <div class="rotulo">Cor do app</div>
+        <div class="cores-app" id="coresApp" role="radiogroup" aria-label="Cor do app"></div>
+          </div>
+        </details>
       </div>
-
-      <div class="grupo-head"><h2 class="grupo-t">Categorias e orçamentos</h2><button class="link" id="addCat"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>nova</button></div>
-      <div class="card grupo">
+      <div class="card ajustes-g">
+        <details class="aj" name="ajustes" id="ajCats">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-etiqueta"/></svg></span><span class="linha-t">Categorias e orçamentos<small id="ajCatsInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo">
         <button type="button" class="linha orc-linha" id="orcGeralBtn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-alvo"/></svg></span><span class="linha-t">Orçamento do mês<small id="orcGeralInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <p class="muted small nota">Toque numa categoria para mudar nome, emoji, cor, orçamento mensal e palavras-chave.</p>
+        <div class="seg" id="catSeg" role="group" aria-label="Tipo de categoria">
+          <button type="button" data-tipo="gasto">Gastos</button><button type="button" data-tipo="entrada">Entradas</button><button type="button" data-tipo="invest">Investir</button>
+        </div>
         <ul class="cat-list" id="catList"></ul>
-      </div>
-
-      <div class="grupo-head"><h2 class="grupo-t">Lançamentos fixos</h2><button class="link" id="addRec"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>novo</button></div>
-      <div class="card grupo">
+        <button type="button" class="btn largo" id="addCat"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>Nova categoria</button>
+          </div>
+        </details>
+        <details class="aj" name="ajustes" id="ajFixos">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-repetir"/></svg></span><span class="linha-t">Lançamentos fixos<small id="ajFixosInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo">
         <p class="muted small nota">Aluguel, academia, salário, mesada, aporte mensal… lançados sozinhos todo mês no dia escolhido.</p>
         <div id="sugestoesFixos"></div>
         <ul class="cat-list" id="recList"></ul>
+        <button type="button" class="btn largo" id="addRec"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-mais"/></svg>Novo lançamento fixo</button>
+          </div>
+        </details>
+        <details class="aj" name="ajustes" id="ajConta">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg></span><span class="linha-t">Conta e cartões<small id="ajContaInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo">
+        <button type="button" class="linha" id="contaAjustes"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg></span><span class="linha-t">Saldo em conta<small id="contaInfo">Informe quanto tem na conta: o que sobra passa para o próximo mês.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+        <div class="rotulo">Cartões de crédito</div>
+        <div id="cartaoAjustes"></div>
+          </div>
+        </details>
       </div>
-
-      <h2 class="grupo-t">Segurança</h2>
-      <div class="card grupo linhas">
+      <div class="card ajustes-g">
+        <details class="aj" name="ajustes" id="avisosCard" hidden>
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-sino"/></svg></span><span class="linha-t">Avisos de compra<small id="ajAvisosInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo">
+        <p class="muted small nota">Quando o banco mandar uma notificação de compra ou Pix, o app te avisa: <b>“Você gastou R$ 45,90 em Ifood”</b>. Tocando no aviso, a compra já vem preenchida, é só confirmar. O app só procura compras nas notificações e <b>nada sai do seu celular</b>.</p>
+        <p class="small avisos-status" id="avisosStatus"></p>
+        <div class="row"><button class="btn solid" id="avisosAtivar">Ativar avisos</button><button class="btn" id="avisosTestar">Testar aviso</button></div>
+        <button type="button" class="linha linha-solta" id="appsIgnorados" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-celular"/></svg></span><span class="linha-t">Apps ignorados<small>Escolha de quais apps o Gastos não lê as notificações.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
+        <details class="muted small avisos-ajuda"><summary>Aparece “Configuração restrita” e não deixa ativar?</summary>
+          <p>O Android bloqueia essa permissão em apps instalados fora da Play Store até você liberar:</p>
+          <ol><li>Toque em <b>Abrir informações do app</b> aqui embaixo.</li><li>Toque nos <b>⋮</b> (canto de cima) → <b>Permitir configurações restritas</b> e confirme.</li><li>Volte aqui e toque em <b>Ativar avisos</b> de novo.</li></ol>
+          <button class="btn small" id="avisosInfoApp">Abrir informações do app</button>
+        </details>
+          </div>
+        </details>
+        <details class="aj" name="ajustes" id="ajSeg">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg></span><span class="linha-t">Segurança<small id="ajSegInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo linhas">
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-cadeado"/></svg></span><span class="linha-t">Bloquear com PIN<small id="pinInfo">Pede um PIN de 4 a 6 números ao abrir o app.</small></span><input type="checkbox" class="switch" id="pinSwitch"></label>
         <label class="linha" id="bioLinha" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Desbloquear com a digital<small>Ou com o rosto. O PIN continua valendo.</small></span><input type="checkbox" class="switch" id="bioSwitch"></label>
         <button type="button" class="linha" id="pinTrocar" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-editar"/></svg></span><span class="linha-t">Trocar o PIN</span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-olho-off"/></svg></span><span class="linha-t">Abrir com os valores ocultos<small>Toque no olho do Início para mostrar.</small></span><input type="checkbox" class="switch" id="ocultarAoAbrir"></label>
         <div class="linha estatica"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="linha-t">Armazenamento<small id="persistInfo">Verificando…</small></span></div>
-      </div>
-
-      <h2 class="grupo-t">Conta</h2>
-      <div class="card grupo">
-        <button type="button" class="linha" id="contaAjustes"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-carteira"/></svg></span><span class="linha-t">Saldo em conta<small id="contaInfo">Informe quanto tem na conta: o que sobra passa para o próximo mês.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
-      </div>
-      <h2 class="grupo-t">Cartões de crédito</h2>
-      <div class="card grupo" id="cartaoAjustes"></div>
-
-      <div id="avisosCard" hidden>
-        <h2 class="grupo-t">Avisos de compra</h2>
-        <div class="card grupo">
-          <p class="muted small nota">Quando o banco mandar uma notificação de compra ou Pix, o app te avisa: <b>“Você gastou R$ 45,90 em Ifood”</b>. Tocando no aviso, a compra já vem preenchida, é só confirmar. O app só procura compras nas notificações e <b>nada sai do seu celular</b>.</p>
-          <p class="small avisos-status" id="avisosStatus"></p>
-          <div class="row"><button class="btn solid" id="avisosAtivar">Ativar avisos</button><button class="btn" id="avisosTestar">Testar aviso</button></div>
-          <button type="button" class="linha linha-solta" id="appsIgnorados" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-celular"/></svg></span><span class="linha-t">Apps ignorados<small>Escolha de quais apps o Gastos não lê as notificações.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
-          <details class="muted small avisos-ajuda"><summary>Aparece “Configuração restrita” e não deixa ativar?</summary>
-            <p>O Android bloqueia essa permissão em apps instalados fora da Play Store até você liberar:</p>
-            <ol><li>Toque em <b>Abrir informações do app</b> aqui embaixo.</li><li>Toque nos <b>⋮</b> (canto de cima) → <b>Permitir configurações restritas</b> e confirme.</li><li>Volte aqui e toque em <b>Ativar avisos</b> de novo.</li></ol>
-            <button class="btn small" id="avisosInfoApp">Abrir informações do app</button>
-          </details>
-        </div>
-      </div>
-
-      <h2 class="grupo-t">Voz</h2>
-      <div class="card grupo linhas">
+          </div>
+        </details>
+        <details class="aj" name="ajustes" id="ajVoz">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></span><span class="linha-t">Voz<small id="ajVozInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo linhas">
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></span><span class="linha-t">Botão de microfone<small>Fale “gastei 23 no uber ontem” e confira a prévia.</small></span><input type="checkbox" class="switch" id="vozBotao"></label>
         <label class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-sino"/></svg></span><span class="linha-t">Confirmar em voz alta<small>O app fala o que salvou.</small></span><input type="checkbox" class="switch" id="vozResposta"></label>
         <details class="linha-det"><summary>Como falar</summary><p class="muted small">Toque no microfone ao lado da caixa e fale: <b>“gastei vinte e três reais no uber ontem”</b>, <b>“café dois e cinquenta no pix”</b>, <b>“tênis de trezentos em três vezes”</b>, <b>“recebi mil e quinhentos de salário”</b>. Dá para falar vários seguidos: <b>“12 reais vôlei, 40 reais mercado, 30 reais lanche”</b>. Pode fazer pausas: o microfone espera você terminar e desliga sozinho uns segundos depois.</p></details>
+          </div>
+        </details>
       </div>
-
-      <h2 class="grupo-t">Dados e backup</h2>
-      <div class="card grupo linhas">
+      <div class="card ajustes-g">
+        <details class="aj" name="ajustes" id="ajDados">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></span><span class="linha-t">Dados e backup<small id="ajDadosInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo linhas">
         <button type="button" class="linha" id="exportJson"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></span><span class="linha-t">Salvar backup<small id="backupInfo">Seus dados ficam só neste aparelho.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <label class="linha" id="backupAutoLinha" hidden><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-repetir"/></svg></span><span class="linha-t">Backup automático semanal<small id="backupAutoInfo">Download/Gastos/gastos-backup-automatico.json</small></span><input type="checkbox" class="switch" id="backupAutoSwitch"></label>
         <label class="linha file-btn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-subir"/></svg></span><span class="linha-t">Restaurar backup<small>Substitui os dados deste aparelho.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg><input type="file" id="jsonInput" accept=".json,application/json" hidden></label>
@@ -322,13 +353,16 @@
         <label class="linha file-btn"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-arquivo"/></svg></span><span class="linha-t">Importar CSV<small>Arquivo exportado do Notion ou do banco.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg><input type="file" id="csvInput" accept=".csv,text/csv" hidden></label>
         <button type="button" class="linha" id="exportCsv"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-arquivo"/></svg></span><span class="linha-t">Exportar CSV<small>No Notion: ⋯ → Mesclar com CSV.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <button type="button" class="linha perigo" id="wipe"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-lixo"/></svg></span><span class="linha-t">Apagar tudo<small>Não dá para desfazer sem um backup.</small></span></button>
-      </div>
-
-      <h2 class="grupo-t">Sobre</h2>
-      <div class="card grupo linhas">
+          </div>
+        </details>
+        <details class="aj" name="ajustes" id="ajSobre">
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="linha-t">Sobre<small id="ajSobreInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo linhas">
         <button type="button" class="linha" id="verExemplo"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-brilho"/></svg></span><span class="linha-t">Ver com dados de exemplo<small>Seus dados não são tocados.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-dir"/></svg></button>
         <a class="linha" id="appCard" hidden href="https://github.com/felipetajes21-crypto/gastos/releases/download/app/gastos.apk"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-celular"/></svg></span><span class="linha-t">Baixar o app Android<small>Com widget na tela inicial. Antes, salve um backup.</small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixar"/></svg></a>
         <div class="linha estatica"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="linha-t">Gastos<small id="storageInfo"></small></span></div>
+          </div>
+        </details>
       </div>
     </section>
   </main>
