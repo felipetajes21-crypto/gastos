@@ -67,6 +67,7 @@ public abstract class WebActivity extends Activity {
     private static final int REQ_VOZ = 1;
     private static final int REQ_ARQUIVO = 2;
     private static final int REQ_NOTIF = 3;
+    private static final int REQ_LEMBRETE = 4;
     private static final int ESCURO = 0xFF06070A, CLARO = 0xFFF4F3EF;
 
     protected WebView web;
@@ -217,7 +218,7 @@ public abstract class WebActivity extends Activity {
         super.onResume();
         web.onResume();
         // o widget (ou o leitor de notificações) pode ter mudado algo enquanto esta tela estava em segundo plano
-        js("window.recarregarDados && window.recarregarDados(); window.renderAvisos && window.renderAvisos(); window.renderCompras && window.renderCompras()");
+        js("window.recarregarDados && window.recarregarDados(); window.renderAvisos && window.renderAvisos(); window.renderCompras && window.renderCompras(); window.renderLembretes && window.renderLembretes()");
     }
 
     @Override
@@ -390,6 +391,19 @@ public abstract class WebActivity extends Activity {
         catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
     }
 
+    /** Permissão para os lembretes. Se o Android não perguntar mais (já foi negada), abre as notificações do app. */
+    void permitirLembretes() {
+        if (!BancoListener.podeNotificar(this) && Build.VERSION.SDK_INT >= 33
+                && (shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS) || !prefs().getBoolean("pediu-lembrete", false))) {
+            prefs().edit().putBoolean("pediu-lembrete", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_LEMBRETE);
+            return;
+        }
+        Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+        try { startActivity(i); } catch (Exception ignored) { }
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
@@ -398,6 +412,7 @@ public abstract class WebActivity extends Activity {
             else Toast.makeText(this, "Sem permissão de notificação o app não consegue te avisar das compras.", Toast.LENGTH_LONG).show();
             js("window.renderAvisos && window.renderAvisos()");
         }
+        if (req == REQ_LEMBRETE) js("window.renderLembretes && window.renderLembretes()");
     }
 
     /** O que o site pode chamar (window.Android.xxx). */
@@ -487,6 +502,19 @@ public abstract class WebActivity extends Activity {
 
         @JavascriptInterface
         public void notificar(String titulo, String texto) { BancoListener.notificarSimples(WebActivity.this, titulo, texto); }
+
+        /** Lista dos próximos avisos de contas: [{id, data, hora, titulo, texto}]. */
+        @JavascriptInterface
+        public void agendarLembretes(String json) { Lembretes.agendar(getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public String lembretesEstado() { return Lembretes.estado(WebActivity.this); }
+
+        @JavascriptInterface
+        public void permitirLembretes() { runOnUiThread(WebActivity.this::permitirLembretes); }
+
+        @JavascriptInterface
+        public void testarLembrete(String titulo, String texto) { Lembretes.mostrar(getApplicationContext(), "teste", titulo, texto); }
 
         /** Foto da nota (JPEG em base64): o texto volta em window.textoNativo. */
         @JavascriptInterface

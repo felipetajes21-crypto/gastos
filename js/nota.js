@@ -1,6 +1,6 @@
 /* Gastos · nota.js: Foto da notinha: lê o texto da foto (no aparelho, sem internet e sem pagar nada), acha onde foi, o total, a data, a forma de pagamento e os itens, e vira um gasto. */
 'use strict';
-VERSOES_JS.nota = '55';
+VERSOES_JS.nota = '56';
 
 // ───────────────────────── Ler o texto da nota ─────────────────────────
 const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();

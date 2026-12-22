@@ -1,6 +1,6 @@
 /* Gastos · inicio.js: Boas-vindas, dados de exemplo e inicialização. */
 'use strict';
-VERSOES_JS.inicio = '55';
+VERSOES_JS.inicio = '56';
 
 // ───────────────────────── Boas-vindas e dados de exemplo ─────────────────────────
 // Primeira vez (sem nenhum lançamento): 3 cartões curtos + "Ver com dados de exemplo".
@@ -52,7 +52,7 @@ function sairExemplo() {
 
 // ───────────────────────── Inicialização ─────────────────────────
 // Tela e código de versões diferentes: baixa tudo de novo e recarrega (no máximo 2 vezes seguidas)
-const ARQUIVOS_JS = ['dados', 'leitor', 'entrada', 'telas', 'analise', 'investir', 'carteira', 'mercado', 'ajustes', 'nota', 'extras', 'inicio'];
+const ARQUIVOS_JS = ['dados', 'leitor', 'entrada', 'telas', 'analise', 'investir', 'carteira', 'mercado', 'ajustes', 'nota', 'extras', 'lembretes', 'inicio'];
 function versaoTrocada() {
   const vTela = (document.querySelector('meta[name=versao-app]') || {}).content;
   let tent = 0;
@@ -125,6 +125,7 @@ function init() {
   }
   $$('#temaSeg button').forEach(b => b.onclick = () => { state.tema = b.dataset.tema; save(); aplicarTema(); render(); });
   bindGruposAjustes();
+  bindLembretes();
   $$('#abasAnalise button').forEach((b, i, bs) => {
     b.onclick = () => { ui.abaAnalise = b.dataset.aba; esconderDicaGrafico(); renderAnalysis(); scrollTo({ top: 0 }); };
     b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = bs[(i + d + bs.length) % bs.length]; n.click(); n.focus(); } };
@@ -142,7 +143,7 @@ function init() {
   $('#avisosInfoApp').onclick = () => NATIVO && NATIVO.abrirInfoApp && NATIVO.abrirInfoApp();
   renderAvisos();
   window.addEventListener('storage', e => { if (e.key === KEY) recarregarDados(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { recarregarDados(); renderAvisos(); loadRates(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { recarregarDados(); agendarLembretes(); renderLembretes(); renderAvisos(); loadRates(); } });
   // link para baixar o app Android (só aparece no Android, fora do app)
   if (!NATIVO && /Android/i.test(navigator.userAgent)) $('#appCard').hidden = false;
   if (RAPIDO) $('#quickWrap').scrollIntoView();
@@ -214,6 +215,7 @@ function init() {
   setTimeout(backupAutomatico, 1500);
   if (pre) { $('#quickInput').value = pre; updatePreview(); history.replaceState(null, '', location.pathname + (RAPIDO ? '?rapido=1' : '')); }
   atualizarWidget();
+  agendarLembretes();
   if (RAPIDO) {
     $('#quickInput').focus();
     if (new URLSearchParams(location.search).has('voz')) setTimeout(toggleMic, 300);

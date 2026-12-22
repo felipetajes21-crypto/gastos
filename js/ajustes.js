@@ -1,6 +1,6 @@
 /* Gastos · ajustes.js: Ajustes, folhas de edição, importar/exportar, navegação e toast. */
 'use strict';
-VERSOES_JS.ajustes = '55';
+VERSOES_JS.ajustes = '56';
 
 // ── Ajustes
 function renderSettings() {
@@ -42,6 +42,7 @@ function renderSettings() {
   $('#ajDadosInfo').textContent = ub ? $('#backupInfo').textContent : 'Ainda sem backup';
   $('#ajSobreInfo').textContent = `Versão ${VERSAO_APP}`;
   renderCoresApp();
+  renderLembretes();
   renderPersist();
   renderNativo();
 }
@@ -354,6 +355,7 @@ function openRecurring(id) {
       <div class="field"><label>Categoria</label><select name="cat"><option value="">automática</option>${catOptions(f.cat)}</select></div>
       <div class="field"><label>Pagamento</label><select name="metodo">${methodOptions(f.metodo)}</select></div>
     </div>
+    ${temNativo('agendarLembretes') ? `<label class="check"><input type="checkbox" name="lembrar" ${f.semLembrete ? '' : 'checked'}>Lembrar antes de vencer</label>` : ''}
     <div class="sheet-actions">${!isNew ? '<button class="btn danger" value="delete">Excluir</button>' : '<span></span>'}<div class="right"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn solid" value="save">Salvar</button></div></div>`,
     (action, fd) => {
       if (action === 'delete') { state.fixos = state.fixos.filter(x => x.id !== f.id); save(); render(); return; }
@@ -361,6 +363,7 @@ function openRecurring(id) {
       if (!valor) { toast('Valor inválido'); return false; }
       const desc = fd.get('desc').trim();
       const data = { desc, valor, dia: Math.max(1, Math.min(31, +fd.get('dia'))), cat: fd.get('cat') || categorize(desc).cat, metodo: fd.get('metodo') };
+      if (temNativo('agendarLembretes')) data.semLembrete = !fd.get('lembrar');
       if (isNew) state.fixos.push({ id: uid(), inicio: monthKey(new Date()), ...data });
       else Object.assign(f, data);
       save(); runRecurring(); render();

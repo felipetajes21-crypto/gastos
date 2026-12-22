@@ -174,10 +174,11 @@ O APK (`android/`) só abre o site por dentro, então as mudanças do site chega
 
 - **Widget:** em 4x1, a caixa “Digite o gasto…” e o microfone, transparente. Esticado para 4x2, vira um cartão com o **gasto do mês** (mostra “R$ ••••” se o app tiver PIN ou valores ocultos).
 - **Compras detectadas:** com o acesso às notificações ligado, a compra ou o Pix que o banco avisa vira um aviso e entra na caixa **“compras para confirmar”** no Início: confirme ou ignore com um toque. Lê Nubank, Inter, C6, Itaú, Bradesco, Santander, Mercado Pago, PicPay e Pix recebido. Em **Ajustes → Avisos de compra → Apps ignorados** você escolhe de quais apps ele não lê nada. Tudo fica no celular.
+- **Lembretes de contas:** em **Ajustes → Lembretes**, o celular avisa antes de a fatura e as contas fixas vencerem (no dia, 1 dia, 3 dias ou 1 semana antes, na hora que você escolher), mesmo com o app fechado. O site manda a lista dos próximos 60 dias (`js/lembretes.js`) e o app marca o alarme (`Lembretes.java`); conta paga sai da lista. Com PIN, o aviso não mostra o valor.
 - **Foto da nota:** a câmera abre direto e o texto é lido pelo leitor do próprio Android (ML Kit, grátis e offline).
 - **Digital** para desbloquear (com PIN criado), **backup automático semanal** em `Download/Gastos/gastos-backup-automatico.json`, aviso de **orçamento** como notificação, barras do sistema na cor do tema, ícone e tela de abertura do app.
 
-Tudo isso só aparece se o APK instalado tiver o recurso: o site novo funciona no APK antigo sem erro. O APK é compilado pelo GitHub (`.github/workflows/android.yml`) e publicado em `releases/download/app/gastos.apk` a cada mudança em `android/` na `main`; o teste do leitor de notificações (`android/app/src/test/.../CompraParserTest.java`) roda antes.
+Tudo isso só aparece se o APK instalado tiver o recurso: o site novo funciona no APK antigo sem erro. O APK é compilado pelo GitHub (`.github/workflows/android.yml`) e publicado em `releases/download/app/gastos.apk` a cada mudança em `android/` na `main`; o teste do leitor de notificações (`android/app/src/test/.../CompraParserTest.java`) e o dos horários dos lembretes (`AgendaTest.java`) rodam antes.
 
 ## Seus dados
 
@@ -192,7 +193,7 @@ O robô `scripts/tesouro.py` busca as taxas a cada 30 min em dias úteis (10h–
 
 ## Visual
 
-Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis no começo do `styles.css` (camadas: tokens → base → componentes → telas → movimento). Uma cor de destaque (índigo → azul), verde só para entradas, vermelho só para orçamento estourado e dourado para investimentos e metas. Ícones SVG ficam num sprite dentro do `index.html` (`ic('nome')` no código); emoji só nas categorias. Animações desligam com “reduzir movimento” do sistema.
+Sistema “Obsidiana” (escuro) e “Porcelana” (claro), tudo em variáveis no começo do `styles.css` (camadas: tokens → base → componentes → telas → movimento). Uma cor de destaque (índigo → azul, ou outra escolhida em Ajustes → Aparência), verde só para entradas, vermelho só para orçamento estourado e dourado para investimentos e metas. Ícones SVG ficam num sprite dentro do `index.html` (`ic('nome')` no código); emoji só nas categorias. Animações desligam com “reduzir movimento” do sistema.
 
 ## Testes
 
@@ -206,6 +207,7 @@ node tests/carteira.test.js   robô de cotações/proventos (arquivos no formato
 node tests/precos.test.js     robô do histórico de preços (anos + dias, desdobramento, fator de cotação, cache)
 node tests/nota.test.js      foto da nota: total, loja, data, pagamento, parcelas e itens de cupons e comprovantes
 node tests/antecipar.test.js antecipar parcelas (as últimas, com desconto) e desfazer
+node tests/lembretes.test.js  lembretes: quais contas entram, quantos dias antes, texto, PIN
 node tests/graficos.js        toque nos gráficos: valor fica na tela, arrastar, segurar não seleciona texto, rolar (Playwright)
 node tests/nativo.js          site + app Android (ponte falsa): app antigo sem erro, compras, digital, backup, widget
 node tests/telas.js . saida   screenshots 360/412/768, claro/escuro, com e sem internet;
@@ -229,6 +231,7 @@ js/                   lógica, em scripts comuns carregados nesta ordem:
   ajustes.js          Ajustes, folhas de edição, antecipar parcelas, importar/exportar, navegação
   nota.js             foto da nota: lê o texto da foto e vira gasto
   extras.js           PIN, backup, orçamento geral, recorrências, filtros, retrospectiva
+  lembretes.js        avisos antes de as contas vencerem (só no app Android)
   inicio.js           boas-vindas, modo exemplo e inicialização
 app.js                só recarrega uma tela antiga que ainda peça o arquivo único
 exemplo.js            dados fictícios do “Ver com dados de exemplo”

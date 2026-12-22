@@ -1,6 +1,6 @@
 /* Gastos · carteira.js: saldo em conta e carteira de ações (ações, FIIs, ETFs e BDRs da B3). */
 'use strict';
-VERSOES_JS.carteira = '55';
+VERSOES_JS.carteira = '56';
 
 // ───────────────────────── Saldo em conta ─────────────────────────
 // Você informa quanto tem na conta em um momento (state.conta = { valor, data, ts }).

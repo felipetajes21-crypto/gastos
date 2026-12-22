@@ -1,6 +1,6 @@
 /* Gastos · analise.js: Análise e gráficos (linha, colunas, barras, tooltip). */
 'use strict';
-VERSOES_JS.analise = '55';
+VERSOES_JS.analise = '56';
 
 // ── Análise: três abas (Resumo, Categorias, Futuro). Só a aba aberta é desenhada.
 const ABAS_ANALISE = ['resumo', 'categorias', 'futuro'];

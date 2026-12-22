@@ -30,6 +30,7 @@ function ponte({ novo, compras }) {
       salvarBackup: (j) => { ch.push(['salvarBackup', j.length]); return ''; },
       comprasPendentes: () => JSON.stringify(lista), removerCompra: id => { ch.push(['removerCompra', id]); lista = lista.filter(c => c.id !== id); },
       appsDetectados: () => JSON.stringify(apps), ignorarApp: reg('ignorarApp'), notificar: reg('notificar'),
+      agendarLembretes: reg('agendarLembretes'), lembretesEstado: () => window.__perm || 'sem-notificacao', permitirLembretes: reg('permitirLembretes'), testarLembrete: reg('testarLembrete'),
     });
   }
   window.Android = A;
@@ -69,6 +70,8 @@ function ponte({ novo, compras }) {
     await pg.fill('#quickInput', 'café 8'); await pg.click('button.primary');
     await pg.click('[data-view=settings]');
     conferir('app antigo: opções novas ficam escondidas', await pg.isHidden('#bioLinha') && await pg.isHidden('#backupAutoLinha') && await pg.isHidden('#appsIgnorados'));
+    await pg.click('#ajLembretes > summary');
+    conferir('app antigo: lembretes pedem a versão nova', await pg.isVisible('#lembAntigo a[href$="gastos.apk"]') && !(await pg.isVisible('#lembLigado')));
     conferir('app antigo: sem caixa de compras', await pg.evaluate(() => document.querySelector('#comprasAviso').hidden));
     const w = (await ch()).filter(c => c[0] === 'atualizarWidget').pop();
     conferir('app antigo: widget continua recebendo o resumo', w && /"valor"/.test(w[1]) && /"linha"/.test(w[1]));
@@ -106,6 +109,39 @@ function ponte({ novo, compras }) {
     await pg.click('#sheetForm .apps-lista label.linha:has-text("PicPay")');
     conferir('apps ignorados: liga o PicPay', (await ch()).some(c => c[0] === 'ignorarApp' && c[1] === 'com.picpay' && c[2] === true));
     await pg.screenshot({ path: path.join(__dirname, 'saida-apps.png') });
+    await ctx.close();
+  }
+
+  // ── Lembretes de contas
+  {
+    const { ctx, pg, ch } = await abrir(true);
+    const listas = async () => (await ch()).filter(c => c[0] === 'agendarLembretes').map(c => JSON.parse(c[1]));
+    conferir('lembretes: desligado manda lista vazia', (await listas()).every(l => !l.length));
+    await pg.click('[data-view=analysis]'); await pg.click('#abaBtn-futuro');
+    await pg.click('#lembConvite');
+    conferir('convite em Futuro abre Ajustes → Lembretes', await pg.isVisible('#lembCorpo'));
+    await pg.click('label.linha:has(#lembLigado)');
+    conferir('ligar pede a permissão do Android', (await ch()).some(c => c[0] === 'permitirLembretes') && await pg.isVisible('#lembPermitir'));
+    await pg.evaluate(() => { window.__perm = 'ok'; window.renderLembretes(); });
+    conferir('com permissão: o aviso some', !(await pg.isVisible('#lembPermitir')));
+    const l1 = (await listas()).pop();
+    conferir('manda os avisos para o Android', l1.length > 0 && l1.every(x => x.id && /^\d{4}-\d\d-\d\d$/.test(x.data) && x.hora === '09:00' && x.titulo), JSON.stringify(l1[0]));
+    conferir('mostra os próximos avisos', (await pg.$$('#lembProximos li')).length > 0);
+    await pg.click('#lembAntes label:has(input[value="3"])');
+    conferir('3 dias antes: manda mais avisos', (await listas()).pop().length > l1.length);
+    await pg.fill('#lembHora', '20:15'); await pg.dispatchEvent('#lembHora', 'change');
+    conferir('muda o horário', (await listas()).pop().every(x => x.hora === '20:15'));
+    await pg.click('#lembTestar');
+    conferir('testar aviso', (await ch()).some(c => c[0] === 'testarLembrete'));
+    await pg.waitForTimeout(150);
+    await pg.screenshot({ path: path.join(__dirname, 'saida-lembretes.png'), fullPage: true });
+    // tirar um fixo dos lembretes
+    const fx = await pg.evaluate(() => state.fixos.find(f => tipoCat(catById(f.cat)) === 'gasto' && f.metodo !== 'credito'));
+    await pg.click('#ajFixos > summary'); await pg.click(`#recList li[data-id="${fx.id}"]`);
+    await pg.click('#sheetForm label.check:has(input[name=lembrar])'); await pg.click('#sheetForm button[value=save]');
+    conferir('fixo sem lembrete sai da lista', !(await listas()).pop().some(x => x.titulo.startsWith(fx.desc)), fx.desc);
+    await pg.reload();
+    conferir('fica guardado', await pg.evaluate(() => state.lembretes.ligado && state.lembretes.hora === '20:15' && state.lembretes.antes.join() === '0,1,3'));
     await ctx.close();
   }
 

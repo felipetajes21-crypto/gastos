@@ -1,6 +1,6 @@
 /* Gastos · leitor.js: Leitor de texto e voz: números por extenso, valor, data, parcelas, forma de pagamento e categoria. */
 'use strict';
-VERSOES_JS.leitor = '55';
+VERSOES_JS.leitor = '56';
 
 // ───────────────────────── Fala → texto ─────────────────────────
 // Transforma o jeito que se fala ("gastei vinte e três reais no uber ontem",

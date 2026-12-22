@@ -1,6 +1,6 @@
 /* Gastos · extras.js: PIN, backup, orçamento geral, recorrências, próximos 30 dias, filtros, retrospectiva e tabelas. */
 'use strict';
-VERSOES_JS.extras = '55';
+VERSOES_JS.extras = '56';
 
 // ───────────────────────── Segurança: bloqueio com PIN ─────────────────────────
 // O PIN nunca é guardado: só um hash PBKDF2 (SHA-256, 150 mil voltas) com sal aleatório, neste aparelho.
@@ -250,7 +250,9 @@ function renderProximos(el) {
     ${ev.length ? `<p class="muted small" style="margin:-6px 0 8px">Sai <b class="sensivel">${money(sai)}</b>${entra ? ` · entra <b class="sensivel">${money(entra)}</b>` : ''}</p>
     <ul class="tx-list prox-lista">${ev.map((e, i) => `<li class="tx prox" style="--i:${i}"><div class="tx-row">${badge(e.cat)}<div class="info"><div class="d">${escapeHtml(e.desc)}</div><div class="meta">${dataCurta(e.data)} · ${emDias(e.data)} · ${e.tag}</div></div><div class="amt ${e.tipo === 'entrada' ? 'in' : ''}">${moneyHtml(e.valor, { compacto: true, mais: e.tipo === 'entrada' })}</div></div></li>`).join('')}</ul>`
       : `<p class="muted small" style="margin:-6px 0 0">Nada agendado. Cadastre contas fixas em Ajustes para ver o que vem por aí.</p>`}
+    ${temNativo('agendarLembretes') && !confLembretes().ligado ? `<button type="button" class="inv-link" id="lembConvite"><span>${ic('relogio', 'ic-sm')} Quer um aviso antes de cada conta vencer?</span>${ic('dir', 'ic-sm')}</button>` : ''}
     ${rec.length ? `<div class="sug-wrap"><p class="sug-h">${ic('repetir', 'ic-sm')}Parece conta fixa</p>${sugestoesHtml(rec, 2)}</div>` : ''}`;
+  if ($('#lembConvite')) $('#lembConvite').onclick = abrirLembretes;
   bindSugestoes(el, rec);
 }
 

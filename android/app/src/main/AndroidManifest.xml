@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- para mostrar o aviso "Você gastou R$ … — anotar?" (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- marcar os lembretes de contas de novo depois de reiniciar o celular -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- digital / rosto para desbloquear o app (o PIN continua valendo) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
@@ -80,6 +82,18 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- lembretes de contas: acorda na hora do aviso e remarca depois de reiniciar, atualizar ou mudar a hora -->
+        <receiver
+            android:name=".Lembretes"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".GastosWidget"

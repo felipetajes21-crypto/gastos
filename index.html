@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gastos</title>
-  <meta name="versao-app" content="55">
+  <meta name="versao-app" content="56">
   <meta name="description" content="Controle de gastos rápido: digite o gasto e ele já cai na categoria certa.">
   <meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#06070A" media="(prefers-color-scheme: dark)">
@@ -309,6 +309,26 @@
         </details>
       </div>
       <div class="card ajustes-g">
+        <details class="aj" name="ajustes" id="ajLembretes" hidden>
+          <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg></span><span class="linha-t">Lembretes<small id="ajLembretesInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
+          <div class="aj-corpo" id="lembAntigo" hidden>
+            <p class="muted small">Para o celular avisar antes de a fatura e as contas vencerem, instale a versão nova do app. Ela entra por cima da atual e seus dados continuam.</p>
+            <a class="btn solid largo" href="https://github.com/felipetajes21-crypto/gastos/releases/download/app/gastos.apk"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-baixar"/></svg>Baixar versão nova</a>
+          </div>
+          <div class="aj-corpo" id="lembCorpo">
+            <label class="linha"><span class="linha-t">Avisar antes de vencer<small>Funciona com o app fechado e sem internet.</small></span><input type="checkbox" class="switch" id="lembLigado"></label>
+            <div id="lembOpcoes" hidden>
+              <div class="lemb-perm" id="lembSemPerm" hidden><p class="small">O Android não está deixando o Gastos mostrar avisos.</p><button type="button" class="btn solid largo" id="lembPermitir">Permitir avisos</button></div>
+              <div class="rotulo">Quando avisar</div>
+              <div class="chips-escolha" id="lembAntes" role="group" aria-label="Quando avisar"></div>
+              <label class="linha"><span class="linha-t">Horário<small>O Android pode atrasar alguns minutos.</small></span><input type="time" class="lemb-hora" id="lembHora" value="09:00"></label>
+              <label class="linha"><span class="linha-t">Fatura do cartão</span><input type="checkbox" class="switch" id="lembFatura"></label>
+              <label class="linha"><span class="linha-t">Contas fixas e agendadas<small>As pagas no crédito já vão na fatura.</small></span><input type="checkbox" class="switch" id="lembFixos"></label>
+              <div id="lembProximos"></div>
+              <button type="button" class="btn largo" id="lembTestar"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-sino"/></svg>Testar aviso</button>
+            </div>
+          </div>
+        </details>
         <details class="aj" name="ajustes" id="avisosCard" hidden>
           <summary class="linha"><span class="linha-ic"><svg class="ic" aria-hidden="true"><use href="#i-sino"/></svg></span><span class="linha-t">Avisos de compra<small id="ajAvisosInfo"></small></span><svg class="ic seta" aria-hidden="true"><use href="#i-baixo"/></svg></summary>
           <div class="aj-corpo">
@@ -432,6 +452,7 @@
   <script src="js/ajustes.js"></script>
   <script src="js/nota.js"></script>
   <script src="js/extras.js"></script>
+  <script src="js/lembretes.js"></script>
   <script src="js/inicio.js"></script>
 </body>
 </html>

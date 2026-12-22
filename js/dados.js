@@ -74,7 +74,7 @@ const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 const KEY = 'gastos.v1';
 // Versão do código: tem que ser a mesma do <meta name="versao-app"> do index.html.
 // Se o celular juntar uma tela antiga com o código novo (memória/cache), o app se atualiza sozinho.
-const VERSAO_APP = '55';
+const VERSAO_APP = '56';
 VERSOES_JS.dados = VERSAO_APP;
 // Cor do app: [degradê 1, degradê 2, destaque] no claro e no escuro. Índigo é a cor de sempre (fica no styles.css).
 const CORES_APP = {
@@ -107,6 +107,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { toast('Não consegui salvar — faça um backup!'); }
   atualizarWidget();
+  if (typeof agendarLembretes === 'function') agendarLembretes();
 }
 
 // ───────────────────────── Tema ─────────────────────────
